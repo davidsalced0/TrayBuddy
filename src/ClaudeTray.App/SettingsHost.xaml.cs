@@ -1,0 +1,108 @@
+using ClaudeTray.App.Pages;
+using ClaudeTray.App.Services;
+using ClaudeTray.App.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+
+namespace ClaudeTray.App;
+
+/// <summary>
+/// The settings view of the session window (PLAN.md §4.5): a header with a back arrow and one page
+/// at a time. The home lists the sections; back goes from a section to the home, and from the home
+/// out of the settings.
+/// </summary>
+internal sealed partial class SettingsHost : UserControl
+{
+    private readonly SessionActions _actions;
+    private readonly SettingsService _settings;
+    private readonly SettingsViewModel _viewModel;
+    private readonly SettingsHomePage _home = new();
+    private readonly Dictionary<SettingsPage, UIElement> _pages = [];
+
+    public SettingsHost(SessionActions actions, SettingsService settings)
+    {
+        _actions = actions;
+        _settings = settings;
+        _viewModel = new SettingsViewModel(settings);
+        InitializeComponent();
+
+        _pages[SettingsPage.Home] = _home;
+        _home.PageRequested += (_, page) => Navigate(page, forward: true);
+        settings.Changed += (_, _) => _viewModel.Refresh();
+        Navigate(SettingsPage.Home, forward: null);
+    }
+
+    /// <summary>Back was chosen on the home.</summary>
+    public event EventHandler? Closed;
+
+    public SettingsPage Page { get; private set; }
+
+    /// <summary>Shows a page from its top. <paramref name="forward"/> picks the slide's direction; null for none.</summary>
+    public void Navigate(SettingsPage page, bool? forward)
+    {
+        if (!_pages.TryGetValue(page, out var content))
+        {
+            _pages[page] = content = Create(page);
+        }
+
+        Page = page;
+        Heading.Text = Title(page);
+        _viewModel.Refresh();
+        PageContent.Content = content;
+        Scroller.ChangeView(null, 0, null, disableAnimation: true);
+        if (forward is { } direction)
+        {
+            ViewTransition.SlideIn(Scroller, direction);
+        }
+    }
+
+    /// <summary>Gives the view the keyboard, once it is on screen.</summary>
+    public void FocusDefault() => BackButton.Focus(FocusState.Programmatic);
+
+    /// <summary>"Do not disturb" runs out on its own.</summary>
+    public void Tick() => _viewModel.RefreshDoNotDisturb();
+
+    private void GoBack()
+    {
+        if (Page == SettingsPage.Home)
+        {
+            Closed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        Navigate(SettingsPage.Home, forward: false);
+        if (!_home.FocusLastOpened())
+        {
+            FocusDefault();
+        }
+    }
+
+    private void OnBackClick(object sender, RoutedEventArgs e) => GoBack();
+
+    private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        GoBack();
+    }
+
+    private UIElement Create(SettingsPage page) => page switch
+    {
+        SettingsPage.SessionList => new SessionListPage(_viewModel),
+        SettingsPage.Clicking => new ClickingPage(_viewModel),
+        SettingsPage.Notifications => new NotificationsPage(_viewModel, _actions),
+        SettingsPage.General => new GeneralPage(_viewModel),
+        SettingsPage.About => new AboutPage(_settings),
+        _ => throw new ArgumentOutOfRangeException(nameof(page)),
+    };
+
+    private static string Title(SettingsPage page) => page switch
+    {
+        SettingsPage.SessionList => "Session list",
+        SettingsPage.Clicking => "Clicking a session",
+        SettingsPage.Notifications => "Notifications",
+        SettingsPage.General => "Sessions and tray icon",
+        SettingsPage.About => "About",
+        _ => "Settings",
+    };
+}
