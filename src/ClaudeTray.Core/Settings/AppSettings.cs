@@ -40,6 +40,9 @@ public sealed record AppSettings
     /// <summary>The timer for the current step (time in the current status), under the session timer.</summary>
     public bool ShowStepTimer { get; set; } = true;
 
+    /// <summary>Mark each detail on a row with its icon; without them the details are separated by dots.</summary>
+    public bool ShowDetailIcons { get; set; } = true;
+
     // --- Sessions ---
 
     /// <summary>How long an ended session stays in the list (0: removed at once). Crashed sessions have a fixed time.</summary>
