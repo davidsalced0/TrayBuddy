@@ -19,6 +19,8 @@ internal sealed partial class SettingsHost : UserControl
     private readonly SettingsViewModel _viewModel;
     private readonly SettingsHomePage _home = new();
     private readonly Dictionary<SettingsPage, UIElement> _pages = [];
+    private ILivePinned? _live; // the shown page's moving part, if it has one
+    private bool _onScreen;
 
     public SettingsHost(SessionActions actions, SettingsService settings)
     {
@@ -38,6 +40,19 @@ internal sealed partial class SettingsHost : UserControl
 
     public SettingsPage Page { get; private set; }
 
+    /// <summary>Whether the view can be seen; what moves on it only does while it can.</summary>
+    public bool OnScreen
+    {
+        set
+        {
+            _onScreen = value;
+            if (_live is not null)
+            {
+                _live.Playing = value;
+            }
+        }
+    }
+
     /// <summary>Shows a page from its top. <paramref name="forward"/> picks the slide's direction; null for none.</summary>
     public void Navigate(SettingsPage page, bool? forward)
     {
@@ -52,6 +67,21 @@ internal sealed partial class SettingsHost : UserControl
         PageContent.Content = content;
         var pinned = (content as IPinnedContent)?.Pinned;
         PinnedContent.Content = pinned;
+        if (!ReferenceEquals(pinned, _live))
+        {
+            if (_live is not null)
+            {
+                _live.Playing = false;
+            }
+
+            _live = pinned as ILivePinned;
+        }
+
+        if (_live is not null)
+        {
+            _live.Playing = _onScreen;
+        }
+
         PinnedContent.Visibility = pinned is null ? Visibility.Collapsed : Visibility.Visible;
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
         if (forward is { } direction)

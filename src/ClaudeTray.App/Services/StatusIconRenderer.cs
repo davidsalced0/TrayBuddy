@@ -56,7 +56,8 @@ internal sealed partial class StatusIconRenderer : IDisposable
         _cache.Clear();
     }
 
-    private static IconSurroundings CurrentSurroundings()
+    /// <summary>The taskbar's colors as they are now.</summary>
+    public static IconSurroundings CurrentSurroundings()
     {
         if (NativeMethods.IsHighContrast())
         {

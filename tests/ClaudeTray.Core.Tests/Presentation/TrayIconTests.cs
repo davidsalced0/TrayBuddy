@@ -17,6 +17,10 @@ public class TrayIconTests
         Assert.Equal(look, TrayLooks.For(top));
 
     [Fact]
+    public void Every_look_has_its_own_name() =>
+        Assert.Equal(Enum.GetValues<TrayLook>().Length, Enum.GetValues<TrayLook>().Select(l => l.Label()).Distinct().Count());
+
+    [Fact]
     public void Only_working_and_needs_you_are_animated() =>
         Assert.Equal([TrayLook.Working, TrayLook.NeedsYou], Enum.GetValues<TrayLook>().Where(l => l.IsAnimated()));
 

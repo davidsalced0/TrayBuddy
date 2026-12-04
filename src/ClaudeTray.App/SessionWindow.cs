@@ -174,6 +174,7 @@ internal sealed class SessionWindow : Window
         ViewTransition.SetShown(_settingsHost, true);
         _panel.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
         _settingsHost.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+        _settingsHost.OnScreen = settings && IsOpen;
     }
 
     /// <summary>
@@ -270,6 +271,7 @@ internal sealed class SessionWindow : Window
         Place();
 
         IsOpen = true;
+        _settingsHost.OnScreen = _inSettings;
         Activate();
         var handle = WindowNative.GetWindowHandle(this);
         // The presenter's always-on-top flag does not survive Hide/Show; without it the window can
@@ -298,6 +300,7 @@ internal sealed class SessionWindow : Window
         }
         IsOpen = false;
         SetView(_switchingTo ?? _inSettings); // a view change under way ends here, fully shown
+        _settingsHost.OnScreen = false;
         _hiddenAt = DateTimeOffset.Now;
         _clock.Stop();
         AppWindow.Hide();

@@ -27,5 +27,18 @@ public static class TrayLooks
         _ => TrayLook.Idle,
     };
 
+    /// <summary>The short name of a look, for the settings preview.</summary>
+    public static string Label(this TrayLook look) => look switch
+    {
+        TrayLook.NoSessions => "No sessions",
+        TrayLook.Idle => "Idle",
+        TrayLook.Working => "Working",
+        TrayLook.NeedsYou => "Needs you",
+        TrayLook.Done => "Done",
+        TrayLook.Error => "Error",
+        TrayLook.Unresponsive => "Not responding",
+        _ => throw new ArgumentOutOfRangeException(nameof(look), look, null),
+    };
+
     public static bool IsAnimated(this TrayLook look) => look is TrayLook.Working or TrayLook.NeedsYou;
 }
