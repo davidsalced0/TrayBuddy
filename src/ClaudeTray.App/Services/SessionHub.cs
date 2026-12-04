@@ -56,6 +56,22 @@ internal sealed class SessionHub : IAsyncDisposable
         }
     }
 
+    /// <summary>A terminal window came to the front: its finished sessions become Idle.</summary>
+    public void MarkSeenInWindow(long terminalWindow)
+    {
+        var updates = Tracker.MarkSeenInWindow(terminalWindow, DateTimeOffset.Now);
+        foreach (var update in updates)
+        {
+            Log(update, "terminal in front");
+            SessionChanged?.Invoke(this, update);
+        }
+
+        if (updates.Count > 0)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     /// <summary>Takes a session off the list. It comes back if it sends another event.</summary>
     public void RemoveSession(string sessionId)
     {

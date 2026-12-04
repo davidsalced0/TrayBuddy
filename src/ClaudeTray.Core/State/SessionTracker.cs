@@ -86,11 +86,26 @@ public sealed class SessionTracker
         return updates;
     }
 
-    /// <summary>The user looked at a session.</summary>
+    /// <summary>The user looked at a session (clicked its row or its notification).</summary>
     public SessionUpdate? MarkSeen(string sessionId, DateTimeOffset now) =>
         _sessions.TryGetValue(sessionId, out var s) ? new SessionUpdate(s, SessionStateMachine.MarkSeen(s, now)) : null;
 
-    /// <summary>The user looked at every session (e.g. opened the flyout).</summary>
+    /// <summary>
+    /// A terminal window came to the front: every finished session it hosts counts as seen.
+    /// Only used with <see cref="Settings.AppSettings.MarkSeenOnTerminalFocus"/>. A window can hold
+    /// several tabs, so this can't tell which of its sessions the user actually looked at.
+    /// </summary>
+    public IReadOnlyList<SessionUpdate> MarkSeenInWindow(long terminalWindow, DateTimeOffset now) =>
+        _sessions.Values
+            .Where(s => s.TerminalWindow == terminalWindow)
+            .Select(s => new SessionUpdate(s, SessionStateMachine.MarkSeen(s, now)))
+            .Where(u => u.Transition.Changed)
+            .ToList();
+
+    /// <summary>
+    /// Marks every session seen. Not used by the app: opening the session window deliberately
+    /// changes no state (PLAN.md §8.3).
+    /// </summary>
     public IReadOnlyList<SessionUpdate> MarkAllSeen(DateTimeOffset now) =>
         _sessions.Values.Select(s => new SessionUpdate(s, SessionStateMachine.MarkSeen(s, now))).Where(u => u.Transition.Changed).ToList();
 

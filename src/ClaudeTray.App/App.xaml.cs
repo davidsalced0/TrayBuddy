@@ -25,6 +25,8 @@ public partial class App : Application
     private SessionWindow? _window;
     private TrayIconService? _tray;
     private TranscriptWatcher? _transcripts;
+    private ToastService? _toasts;
+    private TerminalFocusWatcher? _focusWatcher;
 
     public App()
     {
@@ -55,12 +57,16 @@ public partial class App : Application
 
         _hub = new SessionHub(ui);
         _hook = new HookStatusService();
-        var actions = new SessionActions(_hub, _hook);
+        _settings = new SettingsService();
+        var actions = new SessionActions(_hub, _hook, _settings);
         actions.ExitRequested += (_, _) => ExitApp();
 
-        _settings = new SettingsService();
         _window = new SessionWindow(_hub, _hook, actions, _settings);
-        _tray = new TrayIconService(_hub, _hook, actions, _window.Toggle);
+        actions.ShowRequested += (_, _) => _window.Show();
+        _tray = new TrayIconService(_hub, _hook, _settings, actions, _window.Toggle);
+        _toasts = new ToastService(_hub, _settings, ui);
+        _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
+        _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
 
         _hook.Refresh();
         _hookTimer = ui.CreateTimer();
@@ -72,6 +78,12 @@ public partial class App : Application
         _transcripts = new TranscriptWatcher(_hub, ui);
         _transcripts.Start();
         ListenForShowRequests(ui);
+
+        // Clicking a notification after the app exited starts it again; the session was recovered above.
+        if (ToastService.LaunchSessionId() is { } launchedFor)
+        {
+            _ = actions.ActivateFromNotificationAsync(launchedFor);
+        }
     }
 
     private void ListenForShowRequests(DispatcherQueue ui)
@@ -100,6 +112,8 @@ public partial class App : Application
         _stopListening?.Cancel();
         _hookTimer?.Stop();
         _transcripts?.Stop();
+        _toasts?.Dispose();
+        _focusWatcher?.Dispose();
         _tray?.Dispose();
         _window?.Close();
         if (_hub is not null)

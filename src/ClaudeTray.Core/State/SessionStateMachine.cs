@@ -52,7 +52,11 @@ public static class SessionStateMachine
         return new(from, s.Status);
     }
 
-    /// <summary>The user looked at the session (opened the flyout, clicked it, focused its window).</summary>
+    /// <summary>
+    /// The user looked at the session: clicked its row or its notification, or (only with
+    /// <see cref="Settings.AppSettings.MarkSeenOnTerminalFocus"/>) brought its terminal window to
+    /// the front. Opening the session window doesn't count (PLAN.md §8.3).
+    /// </summary>
     public static Transition MarkSeen(SessionState s, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(s);

@@ -56,6 +56,24 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Notification_settings_and_row_click_action_are_read_and_written_as_documented()
+    {
+        var s = SettingsStore.Parse("""{ "rowClickAction": "window", "markSeenOnTerminalFocus": true, "notifyDone": false, "doneNotificationMinSeconds": 90, "doNotDisturbUntil": "2026-12-04T08:00:00+01:00" }""");
+
+        Assert.Equal(RowClickAction.Window, s.RowClickAction);
+        Assert.True(s.MarkSeenOnTerminalFocus);
+        Assert.False(new AppSettings().MarkSeenOnTerminalFocus);
+        Assert.False(s.NotifyDone);
+        Assert.True(s.NotifyNeedsYou);
+        Assert.Equal(90, s.DoneNotificationMinSeconds);
+        Assert.Equal(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.FromHours(1)), s.DoNotDisturbUntil);
+
+        var json = SettingsStore.Serialize(new AppSettings { RowClickAction = RowClickAction.None });
+        Assert.Contains("\"rowClickAction\": \"none\"", json, StringComparison.Ordinal);
+        Assert.Equal(RowClickAction.Tab, new AppSettings().RowClickAction);
+    }
+
+    [Fact]
     public void Loading_a_missing_file_gives_the_defaults() =>
         Assert.Equal(new AppSettings(), SettingsStore.Load(Path.Combine(_dir, "nope.json")));
 
