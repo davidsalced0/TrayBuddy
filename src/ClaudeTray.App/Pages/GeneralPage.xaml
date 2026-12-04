@@ -22,9 +22,6 @@
             <NumberBox Width="130" Minimum="0" Maximum="{x:Bind vm:SettingsViewModel.MaxEndedRetentionSeconds}" SpinButtonPlacementMode="Inline"
                        Value="{x:Bind ViewModel.EndedRetentionSeconds, Mode=TwoWay}" AutomationProperties.Name="Keep ended sessions, in seconds" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Animate the icon" Description="A turning arc while working, a pulse while a session needs you">
-            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.AnimateIcon, Mode=TwoWay}" AutomationProperties.Name="Animate the icon" />
-        </toolkit:SettingsCard>
         <toolkit:SettingsCard Header="Ask before exiting from the session window">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ConfirmExit, Mode=TwoWay}" AutomationProperties.Name="Ask before exiting" />
         </toolkit:SettingsCard>

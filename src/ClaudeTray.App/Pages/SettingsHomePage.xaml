@@ -12,6 +12,11 @@
                 <FontIcon Glyph="&#xE8FD;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
+        <pages:NavigationCard Header="Tray icon" Description="Icon style and animation" Opened="OnTrayIcon">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xECCB;" />
+            </toolkit:SettingsCard.HeaderIcon>
+        </pages:NavigationCard>
         <pages:NavigationCard Header="Clicking a session" Description="Terminal focus and marking sessions seen" Opened="OnClicking">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE8A7;" />
@@ -22,7 +27,7 @@
                 <FontIcon Glyph="&#xEA8F;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
-        <pages:NavigationCard Header="Sessions and tray icon" Description="Ended sessions, animation, exit" Opened="OnGeneral">
+        <pages:NavigationCard Header="Sessions" Description="Ended sessions and exiting" Opened="OnGeneral">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE713;" />
             </toolkit:SettingsCard.HeaderIcon>

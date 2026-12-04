@@ -17,6 +17,8 @@ internal sealed partial class SettingsHomePage : UserControl
 
     private void OnSessionList(object? sender, EventArgs e) => Open(sender, SettingsPage.SessionList);
 
+    private void OnTrayIcon(object? sender, EventArgs e) => Open(sender, SettingsPage.TrayIcon);
+
     private void OnClicking(object? sender, EventArgs e) => Open(sender, SettingsPage.Clicking);
 
     private void OnNotifications(object? sender, EventArgs e) => Open(sender, SettingsPage.Notifications);

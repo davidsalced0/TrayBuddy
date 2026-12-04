@@ -85,7 +85,25 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public string DoNotDisturbText => DoNotDisturb.Describe(S, DateTimeOffset.Now) ?? "Off";
 
+    /// <summary>The combo box position, in the order of <see cref="TrayIconStyle"/>.</summary>
+    public int TrayIconStyleIndex
+    {
+        get => (int)S.TrayIconStyle;
+        set
+        {
+            if (value >= 0) // -1 while the box is being set up
+            {
+                Set(s => s with { TrayIconStyle = (TrayIconStyle)value });
+                OnPropertyChanged(nameof(AnimateIconDescription));
+            }
+        }
+    }
+
     public bool AnimateIcon { get => S.AnimateIcon; set => Set(s => s with { AnimateIcon = value }); }
+
+    public string AnimateIconDescription => S.TrayIconStyle == TrayIconStyle.Simple
+        ? "A pulse while a session is working or needs you"
+        : "A turning arc while working, a pulse while a session needs you";
 
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s with { ConfirmExit = value }); }
 

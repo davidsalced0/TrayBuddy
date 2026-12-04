@@ -5,6 +5,7 @@ internal enum SettingsPage
 {
     Home,
     SessionList,
+    TrayIcon,
     Clicking,
     Notifications,
     General,

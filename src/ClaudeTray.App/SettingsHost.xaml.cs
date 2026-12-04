@@ -96,6 +96,7 @@ internal sealed partial class SettingsHost : UserControl
     private UIElement Create(SettingsPage page) => page switch
     {
         SettingsPage.SessionList => new SessionListPage(_viewModel),
+        SettingsPage.TrayIcon => new TrayIconPage(_viewModel),
         SettingsPage.Clicking => new ClickingPage(_viewModel),
         SettingsPage.Notifications => new NotificationsPage(_viewModel, _actions),
         SettingsPage.General => new GeneralPage(_viewModel),
@@ -108,7 +109,8 @@ internal sealed partial class SettingsHost : UserControl
         SettingsPage.SessionList => "Session list",
         SettingsPage.Clicking => "Clicking a session",
         SettingsPage.Notifications => "Notifications",
-        SettingsPage.General => "Sessions and tray icon",
+        SettingsPage.General => "Sessions",
+        SettingsPage.TrayIcon => "Tray icon",
         SettingsPage.About => "About",
         _ => "Settings",
     };
