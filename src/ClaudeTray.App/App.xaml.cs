@@ -26,6 +26,7 @@ public partial class App : Application
     private TrayIconService? _tray;
     private TranscriptWatcher? _transcripts;
     private ToastService? _toasts;
+    private TerminalFocusWatcher? _focusWatcher;
 
     public App()
     {
@@ -65,6 +66,7 @@ public partial class App : Application
         _tray = new TrayIconService(_hub, _hook, _settings, actions, _window.Toggle);
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
+        _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
 
         _hook.Refresh();
         _hookTimer = ui.CreateTimer();
@@ -111,6 +113,7 @@ public partial class App : Application
         _hookTimer?.Stop();
         _transcripts?.Stop();
         _toasts?.Dispose();
+        _focusWatcher?.Dispose();
         _tray?.Dispose();
         _window?.Close();
         if (_hub is not null)
