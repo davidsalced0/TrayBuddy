@@ -36,9 +36,6 @@ internal sealed class SessionWindow : Window
     // click arrives: without this guard the click would reopen it at once.
     private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(300);
 
-    // Reopening this soon after closing goes back to the settings page the user was on, for
-    // example after a look at the settings file.
-    private static readonly TimeSpan SettingsReturnTime = TimeSpan.FromMinutes(1);
 
     private readonly SessionHub _hub;
     private readonly HookStatusService _hook;
@@ -51,7 +48,6 @@ internal sealed class SessionWindow : Window
     private readonly DispatcherQueueTimer _clock;
     private int _tick;
     private DateTimeOffset _lastDeactivated = DateTimeOffset.MinValue;
-    private DateTimeOffset _hiddenAt = DateTimeOffset.MinValue;
     private bool _inSettings;
     private bool? _switchingTo; // the view the open window is changing to, while it does
     private int _switch; // numbers those changes, so that a newer one, or hiding, ends the older
@@ -112,27 +108,10 @@ internal sealed class SessionWindow : Window
         }
         else if (DateTimeOffset.Now - _lastDeactivated >= ReopenGuard)
         {
-            Show();
+            ShowSessions();
         }
     }
 
-    /// <summary>Opens on the sessions, or on the settings page left less than a minute ago.</summary>
-    public void Show()
-    {
-        if (!IsOpen && _inSettings)
-        {
-            if (DateTimeOffset.Now - _hiddenAt <= SettingsReturnTime)
-            {
-                _settingsHost.Navigate(_settingsHost.Page, forward: null); // from its top
-            }
-            else
-            {
-                SetView(settings: false);
-            }
-        }
-
-        Present();
-    }
 
     /// <summary>Opens, or switches, to the sessions.</summary>
     public void ShowSessions()
@@ -301,7 +280,6 @@ internal sealed class SessionWindow : Window
         IsOpen = false;
         SetView(_switchingTo ?? _inSettings); // a view change under way ends here, fully shown
         _settingsHost.OnScreen = false;
-        _hiddenAt = DateTimeOffset.Now;
         _clock.Stop();
         AppWindow.Hide();
         _root.Visibility = Visibility.Collapsed; // stops spinners while hidden

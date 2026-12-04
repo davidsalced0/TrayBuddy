@@ -105,7 +105,7 @@ public partial class App : Application
             {
                 ui.TryEnqueue(() =>
                 {
-                    _window?.Show();
+                    _window?.ShowSessions();
                 });
             }
         });
