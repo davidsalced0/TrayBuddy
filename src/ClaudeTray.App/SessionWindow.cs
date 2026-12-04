@@ -53,6 +53,8 @@ internal sealed class SessionWindow : Window
     private DateTimeOffset _lastDeactivated = DateTimeOffset.MinValue;
     private DateTimeOffset _hiddenAt = DateTimeOffset.MinValue;
     private bool _inSettings;
+    private bool? _switchingTo; // the view the open window is changing to, while it does
+    private int _switch; // numbers those changes, so that a newer one, or hiding, ends the older
     private PointInt32 _anchor;
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
@@ -165,28 +167,66 @@ internal sealed class SessionWindow : Window
 
     private void SetView(bool settings)
     {
+        _switch++;
+        _switchingTo = null;
         _inSettings = settings;
+        ViewTransition.SetShown(_panel, true);
+        ViewTransition.SetShown(_settingsHost, true);
         _panel.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
         _settingsHost.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Changes the view of the open window: it resizes and the new view slides in.</summary>
-    private void SwitchView(bool settings)
+    /// <summary>
+    /// Changes the view of the open window in three steps: the old view slides out, the window
+    /// resizes while nothing is on it, and the new view slides in once the new size has been drawn.
+    /// Resizing under visible content would show it doubled, and black where the window grew.
+    /// </summary>
+    private async void SwitchView(bool settings)
     {
-        if (_inSettings == settings)
+        if ((_switchingTo ?? _inSettings) == settings)
         {
             return;
         }
 
+        var turn = ++_switch;
+        _switchingTo = settings;
+        var leaving = _inSettings ? _settingsHost : (UIElement)_panel;
+        await ViewTransition.SlideOutAsync(leaving, forward: settings);
+        await ViewTransition.FramesAsync(2); // until the empty window is what is on screen
+        if (turn != _switch)
+        {
+            return;
+        }
+
+        var entering = settings ? _settingsHost : (UIElement)_panel;
         SetView(settings);
-        _extraHeightPx = 0;
+        turn = _switch;
+        ViewTransition.SetShown(entering, false);
         if (!settings)
         {
             Refresh();
         }
 
         Place();
-        ViewTransition.SlideIn(settings ? _settingsHost : _panel, forward: settings);
+        await ViewTransition.FramesAsync(2);
+        if (turn != _switch)
+        {
+            return;
+        }
+
+        // The rows are laid out now. Fit the window to them while it is still empty.
+        var height = AppWindow.Size.Height;
+        GrowToFitContent();
+        if (AppWindow.Size.Height != height)
+        {
+            await ViewTransition.FramesAsync(2);
+            if (turn != _switch)
+            {
+                return;
+            }
+        }
+
+        ViewTransition.SlideIn(entering, forward: settings);
         SettleLater();
     }
 
@@ -255,6 +295,7 @@ internal sealed class SessionWindow : Window
             return;
         }
         IsOpen = false;
+        SetView(_switchingTo ?? _inSettings); // a view change under way ends here, fully shown
         _hiddenAt = DateTimeOffset.Now;
         _clock.Stop();
         AppWindow.Hide();
