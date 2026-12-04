@@ -26,7 +26,7 @@
         </StackPanel>
 
         <!-- The part of a page that doesn't scroll away, such as the session list's preview. -->
-        <ContentPresenter x:Name="PinnedContent" Grid.Row="1" Margin="12,0,12,8" HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
+        <ContentPresenter x:Name="PinnedContent" Grid.Row="1" Margin="12,0,12,10" HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
 
         <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <ContentPresenter x:Name="PageContent" Margin="12,0,12,6" HorizontalContentAlignment="Stretch" />
