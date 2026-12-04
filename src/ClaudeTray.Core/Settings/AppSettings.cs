@@ -37,9 +37,52 @@ public sealed record AppSettings
     /// <summary>Ask before exiting from the session window. The tray menu's Exit never asks.</summary>
     public bool ConfirmExit { get; set; } = true;
 
+    /// <summary>What clicking a session's row (or its notification) does in the terminal.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<RowClickAction>))]
+    public RowClickAction RowClickAction { get; set; } = RowClickAction.Tab;
+
+    // --- Notifications (PLAN.md §4.4) ---
+
+    /// <summary>Notify when a session waits for a permission, an answer or a plan approval.</summary>
+    public bool NotifyNeedsYou { get; set; } = true;
+
+    /// <summary>Notify when a turn ends with an API error.</summary>
+    public bool NotifyErrors { get; set; } = true;
+
+    /// <summary>Notify when a long turn finishes (see <see cref="DoneNotificationMinSeconds"/>).</summary>
+    public bool NotifyDone { get; set; } = true;
+
+    /// <summary>A finished turn is notified only if it took at least this long.</summary>
+    public int DoneNotificationMinSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// How long a permission, question or plan may wait before it is notified. Most are answered
+    /// within seconds, at the terminal, and never need a notification.
+    /// </summary>
+    public int NotificationDelaySeconds { get; set; } = 5;
+
+    /// <summary>Notifications are muted until this time ("Do not disturb"); null when not muted.</summary>
+    public DateTimeOffset? DoNotDisturbUntil { get; set; }
+
     /// <summary>True when any setting needs the git status of the working folder.</summary>
     [JsonIgnore]
     public bool NeedsGit => ShowGitBranch || ShowGitChanges;
+}
+
+/// <summary>What clicking a session (its row or its notification) does in the terminal.</summary>
+public enum RowClickAction
+{
+    /// <summary>Select the session's tab and bring its window to the front.</summary>
+    [JsonStringEnumMemberName("tab")]
+    Tab,
+
+    /// <summary>Bring the terminal window to the front without changing tab.</summary>
+    [JsonStringEnumMemberName("window")]
+    Window,
+
+    /// <summary>Leave the terminal alone; the session is only marked seen.</summary>
+    [JsonStringEnumMemberName("none")]
+    None,
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true)]
