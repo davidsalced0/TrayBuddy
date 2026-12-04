@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using ClaudeTray.Core.Notifications;
+using ClaudeTray.Core.Settings;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace ClaudeTray.App.Services;
@@ -8,15 +10,20 @@ internal sealed class SessionActions
 {
     private readonly SessionHub _hub;
     private readonly HookStatusService _hook;
+    private readonly SettingsService _settings;
 
-    public SessionActions(SessionHub hub, HookStatusService hook)
+    public SessionActions(SessionHub hub, HookStatusService hook, SettingsService settings)
     {
         _hub = hub;
         _hook = hook;
+        _settings = settings;
     }
 
     /// <summary>The window should close.</summary>
     public event EventHandler? CloseRequested;
+
+    /// <summary>The session window should open.</summary>
+    public event EventHandler? ShowRequested;
 
     /// <summary>The user chose Exit.</summary>
     public event EventHandler? ExitRequested;
@@ -26,9 +33,9 @@ internal sealed class SessionActions
     public void RequestExit() => ExitRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
-    /// Click on a row: select the session's tab, bring its terminal to the front and mark the
-    /// session seen (Done → Idle). Headless sessions have no window; they are only marked seen and
-    /// the window stays open.
+    /// Click on a row: by default select the session's tab and bring its terminal to the front
+    /// (<see cref="RowClickAction"/>), and mark the session seen (Done → Idle). The window closes
+    /// once the terminal is in front; it stays open for headless sessions and with "none".
     /// </summary>
     public async Task ActivateAsync(string sessionId)
     {
@@ -38,24 +45,57 @@ internal sealed class SessionActions
             return;
         }
 
-        var focused = false;
-        if (session.TerminalWindow is { } window)
-        {
-            // Pick the tab first so the window comes up already showing it. UI Automation calls
-            // must stay off the UI thread; the foreground right comes from the click, not the thread.
-            if (session.ClaudePid is { } pid)
-            {
-                await Task.Run(() => TerminalTabSelector.Select(pid, window));
-            }
-
-            focused = TerminalFocus.Activate(window);
-        }
-
+        var focused = await FocusTerminalAsync(session);
         _hub.MarkSeen(sessionId);
         if (focused)
         {
             RequestClose();
         }
+    }
+
+    /// <summary>
+    /// Click on a session's notification: the same as a row click. When the terminal can't be
+    /// brought up (headless, gone, or <see cref="RowClickAction.None"/>) the session window opens instead.
+    /// </summary>
+    public async Task ActivateFromNotificationAsync(string sessionId)
+    {
+        var session = _hub.Tracker.Find(sessionId);
+        var focused = session is not null && await FocusTerminalAsync(session);
+        if (session is not null)
+        {
+            _hub.MarkSeen(sessionId);
+        }
+
+        if (!focused)
+        {
+            ShowRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private async Task<bool> FocusTerminalAsync(Core.State.SessionState session)
+    {
+        var action = _settings.Current.RowClickAction;
+        if (action == RowClickAction.None || session.TerminalWindow is not { } window)
+        {
+            return false;
+        }
+
+        // Pick the tab first so the window comes up already showing it. UI Automation calls
+        // must stay off the UI thread; the foreground right comes from the click, not the thread.
+        if (action == RowClickAction.Tab && session.ClaudePid is { } pid)
+        {
+            await Task.Run(() => TerminalTabSelector.Select(pid, window));
+        }
+
+        return TerminalFocus.Activate(window);
+    }
+
+    /// <summary>Mutes notifications for a while, or unmutes them.</summary>
+    public void SetDoNotDisturb(DoNotDisturbChoice choice)
+    {
+        // The file may have been edited by hand since it was last read: don't write over that.
+        _settings.Reload();
+        _settings.Update(_settings.Current with { DoNotDisturbUntil = DoNotDisturb.Until(choice, DateTimeOffset.Now) });
     }
 
     public static void OpenFolder(string? path)
