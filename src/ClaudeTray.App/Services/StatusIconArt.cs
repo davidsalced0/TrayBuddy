@@ -9,10 +9,10 @@ namespace ClaudeTray.App.Services;
 internal readonly record struct IconSurroundings(bool LightTaskbar, bool HighContrast);
 
 /// <summary>
-/// The one drawing of the tray icons, in both styles: a colored disc per state and rings for the
-/// states with nothing going on. <see cref="TrayIconStyle.Dynamic"/> puts a spinner arc around the
-/// Working disc and edges the discs against the taskbar; <see cref="TrayIconStyle.Simple"/> is the
-/// plain dots. Depends only on System.Drawing, so it can be rendered outside the app too.
+/// The one drawing of the tray icons, in both styles. <see cref="TrayIconStyle.Dynamic"/> is a
+/// little buddy whose eyes tell the state; <see cref="TrayIconStyle.Simple"/> is plain dots, with
+/// rings for the states with nothing going on. Depends only on System.Drawing, so it can be
+/// rendered outside the app too.
 /// </summary>
 internal static class StatusIconArt
 {
@@ -30,38 +30,113 @@ internal static class StatusIconArt
         }
 
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        var unit = size / 16f;
-        var box = new RectangleF(unit * 0.75f, unit * 0.75f, size - (unit * 1.5f), size - (unit * 1.5f));
-
-        switch (look)
-        {
-            case TrayLook.NoSessions:
-                Ring(g, box, ColorOf(StatusColor.Idle, surroundings), unit * 1.75f, dashed: false);
-                break;
-            case TrayLook.Unresponsive:
-                Ring(g, box, ColorOf(StatusColor.Error, surroundings), unit * 2f, dashed: true);
-                break;
-            case TrayLook.Working:
-                DrawWorking(g, box, unit, surroundings, frame);
-                break;
-            case TrayLook.NeedsYou:
-                DrawPulse(g, box, unit, surroundings, frame);
-                break;
-            default:
-                var color = look switch
-                {
-                    TrayLook.Done => StatusColor.Done,
-                    TrayLook.Error => StatusColor.Error,
-                    _ => StatusColor.Idle,
-                };
-                Disc(g, box, ColorOf(color, surroundings), unit, surroundings);
-                break;
-        }
-
+        g.ScaleTransform(size / 16f, size / 16f);
+        DrawBuddy(g, look, surroundings, frame);
         return bitmap;
     }
 
-    /// <summary>The dots as they were first drawn; Working and Needs you pulse like the Dynamic Needs you.</summary>
+    /// <summary>
+    /// A little head whose eyes tell the state, drawn on a 16 by 16 grid: hollow with no sessions,
+    /// dashed when not responding. A working buddy looks from side to side; one that needs you hops.
+    /// </summary>
+    private static void DrawBuddy(Graphics g, TrayLook look, IconSurroundings surroundings, int frame)
+    {
+        var color = ColorOf(
+            look switch
+            {
+                TrayLook.Working => StatusColor.Working,
+                TrayLook.NeedsYou => StatusColor.NeedsYou,
+                TrayLook.Done => StatusColor.Done,
+                TrayLook.Error or TrayLook.Unresponsive => StatusColor.Error,
+                _ => StatusColor.Idle,
+            },
+            surroundings);
+
+        var hop = look == TrayLook.NeedsYou ? -1.4f * TrayAnimation.Pulse(frame) : 0f;
+        var head = new RectangleF(0.6f, 2f + hop, 14.8f, 12.4f);
+        var hollow = look is TrayLook.NoSessions or TrayLook.Unresponsive;
+
+        if (hollow)
+        {
+            using var pen = new Pen(color, 1.7f);
+            if (look == TrayLook.Unresponsive)
+            {
+                // Dash lengths are in pen widths.
+                pen.DashPattern = [1.8f, 1.2f];
+            }
+
+            using var rim = Rounded(RectangleF.Inflate(head, -0.85f, -0.85f), 4.5f);
+            g.DrawPath(pen, rim);
+        }
+        else
+        {
+            using var fill = new SolidBrush(color);
+            using var shape = Rounded(head, 5f);
+            g.FillPath(fill, shape);
+
+            // High contrast needs a solid edge, opposite to the taskbar.
+            if (surroundings.HighContrast)
+            {
+                using var edge = new Pen(surroundings.LightTaskbar ? Color.Black : Color.White, 1f);
+                using var rim = Rounded(RectangleF.Inflate(head, -0.5f, -0.5f), 4.5f);
+                g.DrawPath(edge, rim);
+            }
+        }
+
+        var ink = hollow ? color : Color.White;
+        var y = 8.2f + hop;
+        DrawEye(g, look, ink, 5.1f, y, frame);
+        DrawEye(g, look, ink, 10.9f, y, frame);
+    }
+
+    private static void DrawEye(Graphics g, TrayLook look, Color ink, float x, float y, int frame)
+    {
+        using var brush = new SolidBrush(ink);
+        using var pen = new Pen(ink, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+
+        switch (look)
+        {
+            case TrayLook.Working:
+                var glance = 1.2f * TrayAnimation.Glance(frame);
+                using (var eye = Rounded(new RectangleF(x - 1.2f + glance, y - 2.4f, 2.4f, 4.8f), 1.2f))
+                {
+                    g.FillPath(brush, eye);
+                }
+
+                break;
+            case TrayLook.NeedsYou:
+                g.FillEllipse(brush, x - 2.1f, y - 2.1f, 4.2f, 4.2f);
+                break;
+            case TrayLook.Done:
+                g.DrawLines(pen, [new PointF(x - 1.7f, y + 1f), new PointF(x, y - 1.1f), new PointF(x + 1.7f, y + 1f)]);
+                break;
+            case TrayLook.Error:
+                g.DrawLine(pen, x - 1.5f, y - 1.5f, x + 1.5f, y + 1.5f);
+                g.DrawLine(pen, x + 1.5f, y - 1.5f, x - 1.5f, y + 1.5f);
+                break;
+            case TrayLook.Unresponsive:
+                g.FillEllipse(brush, x - 1.2f, y - 1.2f, 2.4f, 2.4f);
+                break;
+            default:
+                // Closed: nothing going on.
+                g.DrawLine(pen, x - 1.3f, y + 0.6f, x + 1.3f, y + 0.6f);
+                break;
+        }
+    }
+
+    private static GraphicsPath Rounded(RectangleF rect, float radius)
+    {
+        var path = new GraphicsPath();
+        var d = radius * 2;
+        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    /// <summary>The dots as they were first drawn; Working and Needs you pulse.</summary>
     private static void DrawSimple(Graphics g, TrayLook look, int size, IconSurroundings surroundings, int frame)
     {
         var pad = Math.Max(1f, size / 16f);
@@ -101,52 +176,6 @@ internal static class StatusIconArt
             : surroundings.LightTaskbar ? Color.Black : Color.White;
         using var outline = new Pen(edge, Math.Max(1f, size / 20f));
         g.DrawEllipse(outline, box);
-    }
-
-    private static void DrawWorking(Graphics g, RectangleF box, float unit, IconSurroundings surroundings, int frame)
-    {
-        var color = ColorOf(StatusColor.Working, surroundings);
-        Disc(g, RectangleF.Inflate(box, -unit * 3.4f, -unit * 3.4f), color, unit, surroundings);
-
-        var width = unit * 2f;
-        var track = RectangleF.Inflate(box, -width / 2, -width / 2);
-        using var faint = new Pen(Color.FromArgb(70, color), width);
-        g.DrawEllipse(faint, track);
-        using var arc = new Pen(color, width) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        g.DrawArc(arc, track, TrayAnimation.SpinnerDegrees(frame) - 90, 120);
-    }
-
-    /// <summary>The disc shrinks a little and brightens, then comes back.</summary>
-    private static void DrawPulse(Graphics g, RectangleF box, float unit, IconSurroundings surroundings, int frame)
-    {
-        var pulse = TrayAnimation.Pulse(frame);
-        var color = Blend(ColorOf(StatusColor.NeedsYou, surroundings), Color.White, pulse * 0.3f);
-        var inset = unit * 1.5f * pulse;
-        Disc(g, RectangleF.Inflate(box, -inset, -inset), color, unit, surroundings);
-    }
-
-    private static void Disc(Graphics g, RectangleF rect, Color color, float unit, IconSurroundings surroundings)
-    {
-        using var fill = new SolidBrush(color);
-        g.FillEllipse(fill, rect);
-
-        // A thin edge sets the disc off the taskbar: light on dark ones, dark on light ones.
-        var edge = surroundings.LightTaskbar ? Color.Black : Color.White;
-        var width = Math.Max(1f, unit * 0.75f);
-        using var pen = new Pen(Color.FromArgb(surroundings.HighContrast ? 255 : 80, edge), width);
-        g.DrawEllipse(pen, RectangleF.Inflate(rect, -width / 2, -width / 2));
-    }
-
-    private static void Ring(Graphics g, RectangleF box, Color color, float width, bool dashed)
-    {
-        using var pen = new Pen(color, width);
-        if (dashed)
-        {
-            // Dash lengths are in pen widths; this gives about six dashes at every size.
-            pen.DashPattern = [1.8f, 1.2f];
-        }
-
-        g.DrawEllipse(pen, RectangleF.Inflate(box, -width / 2, -width / 2));
     }
 
     private static Color ColorOf(StatusColor color, IconSurroundings surroundings)
