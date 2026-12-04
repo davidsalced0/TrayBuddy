@@ -99,7 +99,7 @@ Rules:
 - **Parallel tools:** `PreToolUse` can fire several times before the matching `PostToolUse`s (seen with 6 WebSearch calls). Track open `tool_use_id`s and stay in Running tool until all are closed.
 - **Attention states** stay until an event shows the user acted: `PostToolUse` of that tool, `UserPromptSubmit`, `Stop`, or the transcript interrupt marker.
 - **Toasts** for attention states wait 5 s. Permissions answered quickly (common) never produce a toast.
-- **"User looked"** = the user **clicked the session's row** in the session window (§4.2), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.)
+- **"User looked"** = the user **clicked the session's row** in the session window (§4.2) or its notification (§4.4), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.) Optional, off by default: `markSeenOnTerminalFocus` (§4.5) also counts bringing the terminal window to the front.
 
 ### 2.3 Aggregate tray icon (many sessions)
 
@@ -242,7 +242,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
   - Line 3, only when there's something to show: a quiet plain-text line, parts joined with " · ": permission mode (when not `default`), working folder (when Claude `cd`'d away from where it started), git branch, uncommitted changes, live memory of the whole session (claude.exe and its child processes, private working set, sampled every second while the window is open), running subagents and background shells, and "headless" for sessions without a terminal window. Each part can be turned off in the settings (§4.5).
   - Tooltip: launch and current folder, session id, and which window it's in.
   - Session name = last folder of the **launch directory** (the first `cwd` seen, renewed by a startup or resume), so it never changes when Claude runs `cd`. Duplicate names are disambiguated (`api (2)`).
-- **Click a row:** brings its Windows Terminal window to the front (restored if minimized), marks the session seen (Done → Idle), and closes the window. It first selects the session's tab (see the implementation notes). The `rowClickAction` setting (§4.5) will choose between tab, window only, or no action. Rows of headless/editor sessions can't be focused.
+- **Click a row:** brings its Windows Terminal window to the front (restored if minimized), marks the session seen (Done → Idle), and closes the window. It first selects the session's tab (see the implementation notes). The `rowClickAction` setting (§4.5) chooses between tab, window only, or no action. Rows of headless/editor sessions can't be focused.
 - **Right-click a row:** *Open folder*, *Copy path*, *Copy session id*, *Remove from list*.
 - **Empty state:** "No Claude Code sessions". If the hook isn't installed or needs repair, a warning bar with an *Install* / *Repair* button.
 - **Footer:** "N hidden sessions" (click to show them, same as the menu toggle), settings ⚙ (shown from Phase 6), exit ⏻. The exit button asks for confirmation (a small flyout) unless `confirmExit` is off; the tray menu's Exit never asks.
@@ -258,24 +258,26 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 ### 4.3 Right-click menu (commands only)
 - Show headless and editor sessions ✔ (exists since Phase 2)
 - Install / Repair hooks (label shows the current state)
-- Do not disturb (mute toasts: 30 min / 1 h / until tomorrow), from Phase 5
+- Do not disturb ✔ (submenu: Off / 30 min / 1 h / until tomorrow 08:00), from Phase 5. The end time is saved as `doNotDisturbUntil`, so it survives a restart; the submenu title and the tooltip show it. Muted toasts are dropped, not queued.
 - Start with Windows ✔, from Phase 6
 - Settings…, from Phase 6
 - Exit
 
 ### 4.4 Toast notifications
-`AppNotificationManager` (Windows App SDK). Sent on entering Needs permission, Needs answer or Error, and (optionally) Done after a long turn.
+`AppNotificationManager` (Windows App SDK), registered at startup (unpackaged). Sent on entering Needs permission, Needs answer, Plan ready or Error, and Done after a long turn. Timing lives in Core (`ToastPlanner`, unit-tested): attention states wait `notificationDelaySeconds` (5 s) and are dropped if the user acts first; Error and Done are sent at once. Hidden (headless/editor) sessions are never notified.
 - Text: `ProjectName needs your permission — Bash: rm -rf dist`
-- Click → does what `rowClickAction` (§4.5) says, like a row click: select the tab, bring up the window, or nothing.
+- Click → does what `rowClickAction` (§4.5) says, like a row click: select the tab or bring up the window, and mark the session seen. When the terminal can't be brought up (headless, gone, or `none`), the session window opens instead. A click after the app exited starts it again and does the same.
 - Skipped if that terminal window is already in the foreground (you're already looking at it).
-- Debounced per session.
+- Debounced per session: one toast per session at a time (tag = session id, so a new one replaces the old). A second toast for the same session within 20 s goes to Action Center silently, without a pop-up.
+- Withdrawn from Action Center as soon as the session leaves the status it was about (permission answered, Done seen, session ended).
 
 ### 4.5 Settings (JSON in `%LOCALAPPDATA%\ClaudeTray\settings.json` + simple settings window)
 The JSON file and its model (`AppSettings`) exist since the row rework; the file is re-read each time the session window opens, so it can be edited by hand until the settings window is built in Phase 6. Keys (camelCase, all `true` by default):
 - What a row shows: `showPermissionMode`, `showCurrentDirectory`, `showGitBranch`, `showGitChanges`, `showMemory`, `showBackgroundWork`, `showStepTimer`
 - `confirmExit`: ask before exiting from the session window
-- `rowClickAction` *(planned)*: what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
-- Toasts on/off per category, minimum turn length before a "Done" toast
+- `rowClickAction` (`tab` / `window` / `none`): what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
+- `markSeenOnTerminalFocus` (default `false`): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
+- Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30), `notificationDelaySeconds` (5), `doNotDisturbUntil` (set by the tray menu)
 - Stale/working timeout
 - Remove ended sessions after N seconds
 - Start with Windows
@@ -328,7 +330,7 @@ Example of the result:
 | **2. Minimal tray** ✅ | WinUI app, pipe server, tray icon changes color with the aggregate state, tooltip. | Icon follows a real session live. |
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
 | **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Process exit and interrupt detection are covered by unit tests of their parts (state machine, tail, detector) but not yet exercised end to end; try Esc during a turn and closing a terminal. |
-| **5. Notifications** | Toasts, DND, foreground suppression. | — |
+| **5. Notifications** ✅ (code) | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (282 tests). Not yet verified live: a toast after an unanswered permission, none when it's answered within 5 s or when the terminal is in front, click → tab, withdrawal, DND.
 | **6. Polish** | Hook installer UI, settings window, start with Windows, icon set (light/dark, animation), packaging (zip or MSIX). | Installable by someone else. |
 
 ---
@@ -336,7 +338,7 @@ Example of the result:
 ## 8. Decisions (agreed 2026-12-03)
 1. Toasts by default: Needs permission, Needs answer, Error. Done only for turns > 30 s.
 2. Packaging: unpackaged first, MSIX later.
-3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)*
+3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)* Clicking the session's notification counts too, and the opt-in `markSeenOnTerminalFocus` setting makes bringing its terminal window to the front count. *(Added 2026-12-04.)*
 4. Only Windows Terminal needs "focus" support.
 5. The hook is registered **once, globally**, in `~/.claude/settings.json`, pointing at a fixed copy in `%LOCALAPPDATA%\Programs\ClaudeTray\hook\` (dev: `tools/dev/deploy-hook.ps1`; the exe also has `--install`, `--uninstall`, `--status`).
 6. **Only sessions in a Windows Terminal window are shown** by default. Headless (`claude -p`) and editor-hosted sessions are tracked but hidden; a menu toggle shows them.
