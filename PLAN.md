@@ -26,7 +26,7 @@ Options considered:
 | `PreToolUse` | About to run a tool (`tool_name`, `tool_input`, `tool_use_id`, and `agent_id` when inside a subagent) |
 | `PostToolUse` / `PostToolUseFailure` | Tool finished |
 | `PermissionRequest` | **A dialog is waiting on the user**: a tool permission, an `AskUserQuestion` question, or `ExitPlanMode` plan approval. Arrives ~1.5 s after `PreToolUse` |
-| `Notification` | `permission_prompt` (~6 s after `PermissionRequest`, once, only if still unanswered), `idle_prompt` (60 s after `Stop`), `elicitation_dialog` (MCP), `auth_success` |
+| `Notification` | `permission_prompt` (6 s after `PermissionRequest`, once, only if still unanswered and untouched: key presses in the dialog postpone it), `idle_prompt` (60 s after `Stop`), `elicitation_dialog` (MCP), `auth_success` |
 | `SubagentStart` / `SubagentStop` | Real subagents. `SubagentStop` **without** a start and with empty `agent_type` = internal helper agent → ignore |
 | `PreCompact` / `PostCompact` | Compaction (`trigger`: `manual` / `auto`) |
 | `Stop` | Main turn finished. `background_tasks` lists still-running subagents / shells |
@@ -76,7 +76,8 @@ Both write a transcript line with `type=user`, `rowSource=harness` and text star
  PostToolUse / PostToolUseFailure ─────► [Thinking]           (main thread)
  PermissionRequest ────────────────────► [Needs permission] / [Needs answer] / [Plan ready]  (by tool_name)
  Notification(elicitation_dialog) ─────► [Needs answer]
- Notification(permission_prompt) ──────► (stay; mark "notified", used for toast timing only)
+ Notification(permission_prompt) ──────► (stay; mark "notified": Claude Code saw it unanswered and untouched for 6 s)
+ Needs permission, no notification after 8 s ──► [Running tool]   (assumed approved; a late notification puts it back)
  Notification(idle_prompt) ────────────► (ignored)
 
  Stop, no running subagents ───────────► [Done (unseen)]  ──user looked──► [Idle]
@@ -98,7 +99,8 @@ Rules:
 - **Subagent count:** +1 on `SubagentStart`, −1 on a `SubagentStop` whose `agent_id` we saw start. Ignore unmatched `SubagentStop`s (internal helpers). `Stop.background_tasks` is the source of truth and replaces the counter on every `Stop`.
 - **Parallel tools:** `PreToolUse` can fire several times before the matching `PostToolUse`s (seen with 6 WebSearch calls). Track open `tool_use_id`s and stay in Running tool until all are closed.
 - **Attention states** stay until an event shows the user acted: `PostToolUse` of that tool, `UserPromptSubmit`, `Stop`, or the transcript interrupt marker.
-- **Toasts** for attention states wait 5 s. Permissions answered quickly (common) never produce a toast.
+- **Toasts** for attention states wait 5 s. Permissions answered quickly (common) never produce a toast. Permission and plan toasts also wait for `Notification(permission_prompt)`, so an approved long-running tool, or a user busy in the dialog, gets none.
+- **Approved permissions:** approving fires no hook until the tool finishes. Claude Code sends `Notification(permission_prompt)` 6.0 s after the dialog appears if nobody answers or touches it (measured: also with the terminal in front; key presses in the dialog postpone it). So a tool permission with no notification after 8 s is taken as approved and shown as Running tool. If the notification comes later, the dialog comes back with its original start time and the toast goes out at once. Questions and plans are excluded: answering them ends their tool at once.
 - **"User looked"** = the user **clicked the session's row** in the session window (§4.2) or its notification (§4.4), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.) Optional, off by default: `markSeenOnTerminalFocus` (§4.5) also counts bringing the terminal window to the front.
 
 ### 2.3 Aggregate tray icon (many sessions)
@@ -116,6 +118,8 @@ The tooltip shows a summary, e.g. `Claude: 1 needs you · 2 working · 1 done`.
 3. **A background shell finishing** fires no hook. Only shown as a badge until the next `Stop`.
 4. **Transcript format is internal** to Claude Code and may change. We match only the interrupt marker, and the parser fails safe (no match = state unchanged).
 5. **Tab-level focus** relies on the tab being named after claude's console title (§4.2). A renamed tab, `suppressApplicationTitle`, or claude in a pane that isn't focused defeats it; then we focus the window only. The exact pane is never selected.
+6. **Esc before Claude's first output** (while it's still thinking) puts the prompt back in the input box and writes **no** interrupt marker to the transcript, and no hook fires. The session stays in Thinking until the next prompt. (Found live 2026-12-04.)
+7. ~~**Approving a permission fires no hook** until the tool finishes, so a long tool stayed in Needs permission and got a wrong toast.~~ Fixed 2026-12-04: see "Approved permissions" in §2.2. Left: while a user presses keys in the dialog, it shows as Running tool from 8 s until Claude Code reports it waiting (6 s after the last key).
 
 ---
 
@@ -264,7 +268,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Exit
 
 ### 4.4 Toast notifications
-`AppNotificationManager` (Windows App SDK), registered at startup (unpackaged). Sent on entering Needs permission, Needs answer, Plan ready or Error, and Done after a long turn. Timing lives in Core (`ToastPlanner`, unit-tested): attention states wait `notificationDelaySeconds` (5 s) and are dropped if the user acts first; Error and Done are sent at once. Hidden (headless/editor) sessions are never notified.
+`AppNotificationManager` (Windows App SDK), registered at startup (unpackaged). Sent on entering Needs permission, Needs answer, Plan ready or Error, and Done after a long turn. Timing lives in Core (`ToastPlanner`, unit-tested): attention states wait `notificationDelaySeconds` (5 s) and are dropped if the user acts first; permission and plan toasts also wait for `Notification(permission_prompt)` (§2.2); Error and Done are sent at once. Hidden (headless/editor) sessions are never notified.
 - Text: `ProjectName needs your permission — Bash: rm -rf dist`
 - Click → does what `rowClickAction` (§4.5) says, like a row click: select the tab or bring up the window, and mark the session seen. When the terminal can't be brought up (headless, gone, or `none`), the session window opens instead. A click after the app exited starts it again and does the same.
 - Skipped if that terminal window is already in the foreground (you're already looking at it).
@@ -277,7 +281,7 @@ The JSON file and its model (`AppSettings`) exist since the row rework; the file
 - `confirmExit`: ask before exiting from the session window
 - `rowClickAction` (`tab` / `window` / `none`): what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
 - `markSeenOnTerminalFocus` (default `false`): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
-- Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30), `notificationDelaySeconds` (5), `doNotDisturbUntil` (set by the tray menu)
+- Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30), `notificationDelaySeconds` (5; a minimum for permission and plan toasts, see §4.4), `doNotDisturbUntil` (set by the tray menu)
 - Stale/working timeout
 - Remove ended sessions after N seconds
 - Start with Windows
@@ -329,8 +333,8 @@ Example of the result:
 | **1. Core + Hook** ✅ | `ClaudeTray.Core` state machine + aggregation, `ClaudeTray.Hook` AOT exe, unit tests replaying the fixtures. | Tests green (131), hook ~50–60 ms per event. |
 | **2. Minimal tray** ✅ | WinUI app, pipe server, tray icon changes color with the aggregate state, tooltip. | Icon follows a real session live. |
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
-| **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Process exit and interrupt detection are covered by unit tests of their parts (state machine, tail, detector) but not yet exercised end to end; try Esc during a turn and closing a terminal. |
-| **5. Notifications** ✅ (code) | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (282 tests). Not yet verified live: a toast after an unanswered permission, none when it's answered within 5 s or when the terminal is in front, click → tab, withdrawal, DND.
+| **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Verified live (2026-12-04): closing the terminal window → `SessionEnd(other)` → Ended → removed after ~35 s; killing claude.exe → Unresponsive within 2 s → removed after exactly 2 min; Esc at a permission dialog (denial) and Esc while a tool runs → Idle within ~0.7 s via the transcript. Known gaps found: §2.4 items 6 and 7. |
+| **5. Notifications** ✅ | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (295 tests with the approved-permission fix). Verified live (2026-12-04): a toast 5 s after an unanswered permission; none when it's answered within 5 s, when its terminal is in front, or during DND (and none sent late once DND ends); Done toasts only for turns > 30 s; a toast is replaced or withdrawn when the session moves on; clicking it brings up the terminal and marks the session seen. DND was set through `settings.json`, not the tray menu. |
 | **6. Polish** | Hook installer UI, settings window, start with Windows, icon set (light/dark, animation), packaging (zip or MSIX). | Installable by someone else. |
 
 ---
