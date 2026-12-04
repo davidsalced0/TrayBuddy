@@ -36,8 +36,9 @@ internal static class StatusIconArt
     }
 
     /// <summary>
-    /// A little head whose eyes tell the state, drawn on a 16 by 16 grid: hollow with no sessions,
-    /// dashed when not responding. A working buddy looks from side to side; one that needs you hops.
+    /// A little head whose face tells the state, drawn on a 16 by 16 grid: hollow with no sessions,
+    /// dashed when not responding. A working buddy shows three jumping dots, as a chat does while
+    /// someone writes; one that needs you looks around.
     /// </summary>
     private static void DrawBuddy(Graphics g, TrayLook look, IconSurroundings surroundings, int frame)
     {
@@ -52,8 +53,7 @@ internal static class StatusIconArt
             },
             surroundings);
 
-        var hop = look == TrayLook.NeedsYou ? -1.4f * TrayAnimation.Pulse(frame) : 0f;
-        var head = new RectangleF(0.6f, 2f + hop, 14.8f, 12.4f);
+        var head = new RectangleF(0.6f, 2f, 14.8f, 12.4f);
         var hollow = look is TrayLook.NoSessions or TrayLook.Unresponsive;
 
         if (hollow)
@@ -84,26 +84,34 @@ internal static class StatusIconArt
         }
 
         var ink = hollow ? color : Color.White;
-        var y = 8.2f + hop;
-        DrawEye(g, look, ink, 5.1f, y, frame);
-        DrawEye(g, look, ink, 10.9f, y, frame);
+        if (look == TrayLook.Working)
+        {
+            DrawTypingDots(g, ink, frame);
+            return;
+        }
+
+        var aside = look == TrayLook.NeedsYou ? 1.6f * TrayAnimation.LookAround(frame) : 0f;
+        DrawEye(g, look, ink, 5.1f + aside, 8.2f);
+        DrawEye(g, look, ink, 10.9f + aside, 8.2f);
     }
 
-    private static void DrawEye(Graphics g, TrayLook look, Color ink, float x, float y, int frame)
+    private static void DrawTypingDots(Graphics g, Color ink, int frame)
+    {
+        using var brush = new SolidBrush(ink);
+        for (var dot = 0; dot < 3; dot++)
+        {
+            var y = 9.2f - (2.8f * TrayAnimation.DotLift(frame, dot));
+            g.FillEllipse(brush, 4.2f + (3.8f * dot) - 1.55f, y - 1.55f, 3.1f, 3.1f);
+        }
+    }
+
+    private static void DrawEye(Graphics g, TrayLook look, Color ink, float x, float y)
     {
         using var brush = new SolidBrush(ink);
         using var pen = new Pen(ink, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
 
         switch (look)
         {
-            case TrayLook.Working:
-                var glance = 1.2f * TrayAnimation.Glance(frame);
-                using (var eye = Rounded(new RectangleF(x - 1.2f + glance, y - 2.4f, 2.4f, 4.8f), 1.2f))
-                {
-                    g.FillPath(brush, eye);
-                }
-
-                break;
             case TrayLook.NeedsYou:
                 g.FillEllipse(brush, x - 2.1f, y - 2.1f, 4.2f, 4.2f);
                 break;

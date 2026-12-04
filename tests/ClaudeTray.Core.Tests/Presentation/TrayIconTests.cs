@@ -25,14 +25,34 @@ public class TrayIconTests
         Assert.Equal([TrayLook.Working, TrayLook.NeedsYou], Enum.GetValues<TrayLook>().Where(l => l.IsAnimated()));
 
     [Fact]
-    public void A_cycle_glances_both_ways_and_pulses_once()
+    public void The_typing_dots_jump_one_after_another()
     {
-        Assert.Equal(0f, TrayAnimation.Glance(0), 3);
-        Assert.Equal(1f, TrayAnimation.Glance(TrayAnimation.FrameCount / 4), 3);
-        Assert.Equal(-1f, TrayAnimation.Glance(TrayAnimation.FrameCount * 3 / 4), 3);
-        Assert.Equal(0f, TrayAnimation.Glance(TrayAnimation.FrameCount), 3);
+        Assert.All([0, 1, 2], dot => Assert.Equal(0f, TrayAnimation.DotLift(0, dot), 3));
+        Assert.Equal(1f, TrayAnimation.DotLift(2, 0), 3);
+        Assert.True(TrayAnimation.DotLift(2, 1) < TrayAnimation.DotLift(2, 0));
+        Assert.True(TrayAnimation.DotLift(2, 2) < TrayAnimation.DotLift(2, 1));
+        Assert.Equal(TrayAnimation.DotLift(3, 1), TrayAnimation.DotLift(3 + TrayAnimation.BeatFrames, 1), 3);
+    }
+
+    [Fact]
+    public void Looking_around_goes_to_both_sides_stops_there_and_comes_back()
+    {
+        var cycle = Enumerable.Range(0, TrayAnimation.FrameCount).Select(TrayAnimation.LookAround).ToList();
+
+        Assert.Equal(0f, cycle[0]);
+        Assert.True(cycle.Count(x => x == -1) > 1);
+        Assert.True(cycle.Count(x => x == 1) > 1);
+        Assert.True(cycle.IndexOf(-1) < cycle.IndexOf(1));
+        Assert.Equal(0f, cycle[^1]);
+        Assert.Equal(cycle[0], TrayAnimation.LookAround(TrayAnimation.FrameCount));
+    }
+
+    [Fact]
+    public void A_beat_pulses_once_and_fits_the_cycle()
+    {
+        Assert.Equal(0, TrayAnimation.FrameCount % TrayAnimation.BeatFrames);
         Assert.Equal(0f, TrayAnimation.Pulse(0), 3);
-        Assert.Equal(1f, TrayAnimation.Pulse(TrayAnimation.FrameCount / 2), 3);
-        Assert.Equal(TrayAnimation.Pulse(1), TrayAnimation.Pulse(TrayAnimation.FrameCount - 1), 3);
+        Assert.Equal(1f, TrayAnimation.Pulse(TrayAnimation.BeatFrames / 2), 3);
+        Assert.Equal(TrayAnimation.Pulse(1), TrayAnimation.Pulse(TrayAnimation.BeatFrames - 1), 3);
     }
 }

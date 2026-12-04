@@ -118,7 +118,7 @@ public sealed record AppSettings
 /// <summary>How the tray icon draws the states.</summary>
 public enum TrayIconStyle
 {
-    /// <summary>A buddy whose eyes tell the state; it glances around while working and hops for Needs you.</summary>
+    /// <summary>A buddy whose face tells the state; typing dots while working, looking around for Needs you.</summary>
     [JsonStringEnumMemberName("dynamic")]
     Dynamic,
 
