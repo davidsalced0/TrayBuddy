@@ -10,19 +10,20 @@
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
         </Grid.KeyboardAccelerators>
 
-        <StackPanel Orientation="Horizontal" Margin="10,8,18,4" Spacing="6">
+        <StackPanel Orientation="Horizontal" Margin="12,12,18,10" Spacing="10">
             <Button
                 x:Name="BackButton"
                 Background="Transparent"
                 BorderThickness="0"
-                Width="36"
-                Height="32"
+                Width="40"
+                Height="40"
                 Padding="0"
                 Click="OnBackClick"
                 AutomationProperties.Name="Back">
                 <FontIcon Glyph="&#xE72B;" FontSize="14" />
             </Button>
-            <TextBlock x:Name="Heading" VerticalAlignment="Center" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <!-- Tight bounds: centered on its capitals, the title lines up with the arrow beside it. -->
+            <TextBlock x:Name="Heading" VerticalAlignment="Center" TextLineBounds="Tight" Style="{StaticResource SubtitleTextBlockStyle}" />
         </StackPanel>
 
         <!-- The part of a page that doesn't scroll away, such as the session list's preview. -->
