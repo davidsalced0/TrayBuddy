@@ -179,13 +179,14 @@ WinUI 3 has **no built-in NotifyIcon**. Options:
 
 The left-click session window is **our own WinUI `Window`**, not H.NotifyIcon's built-in tray popup, so we control the acrylic backdrop, placement and behavior fully (§4.2).
 
-Icons: a small set of `.ico` files (16/20/24/32 px, light and dark taskbar versions) for each category. "Working" uses 4–8 frames swapped on a timer (about 150 ms; it can be turned off in settings). Follow the taskbar theme (`SystemUsesLightTheme` registry value / `UISettings`).
+Icons (since Phase 6) are drawn at runtime from one vector definition (`StatusIconArt`) at the small-icon size of the taskbar's monitor, so no `.ico` files are shipped. One colored disc per state: Working has a spinner arc turning around a smaller disc, Needs you pulses (shrinks a little and brightens), No sessions is a gray ring and Unresponsive a dashed red ring. Animated looks have 8 frames swapped every 150 ms, only while one of them is shown (`animateIcon`, §4.5). Colors come from `StatusPalette` in Core (shared with the session rows), with darker shades and a dark edge on light taskbars. Icons are redrawn when the taskbar mode, high contrast or scale changes (`SystemEvents`, then re-read: `SystemUsesLightTheme`, the taskbar's DPI).
 
 ---
 
 ## 4. UI / UX
 
 ### 4.1 Tray icon
+- **Picture:** the state discs and animations described in §3.4.
 - **Hover tooltip:** aggregate summary.
 - **Left click:** opens or closes the **session window** (§4.2).
 - **Right click:** command menu (§4.3). No session list there any more.
@@ -249,7 +250,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - **Click a row:** brings its Windows Terminal window to the front (restored if minimized), marks the session seen (Done → Idle), and closes the window. It first selects the session's tab (see the implementation notes). The `rowClickAction` setting (§4.5) chooses between tab, window only, or no action. Rows of headless/editor sessions can't be focused.
 - **Right-click a row:** *Open folder*, *Copy path*, *Copy session id*, *Remove from list*.
 - **Empty state:** "No Claude Code sessions". If the hook isn't installed or needs repair, a warning bar with an *Install* / *Repair* button.
-- **Footer:** "N hidden sessions" (click to show them, same as the menu toggle), settings ⚙ (shown from Phase 6), exit ⏻. The exit button asks for confirmation (a small flyout) unless `confirmExit` is off; the tray menu's Exit never asks.
+- **Footer:** "N hidden sessions" (click to show them, same as the menu toggle), settings ⚙ (§4.5), exit ⏻. The exit button asks for confirmation (a small flyout) unless `confirmExit` is off; the tray menu's Exit never asks.
 
 #### Implementation notes
 - `SessionWindow` (XAML) + `SessionListViewModel` with grouped `SessionItemViewModel`s, **updated in place by session id**, so rows don't flicker or lose focus when an event arrives.
@@ -263,8 +264,8 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Show headless and editor sessions ✔ (exists since Phase 2)
 - Install / Repair hooks (label shows the current state)
 - Do not disturb ✔ (submenu: Off / 30 min / 1 h / until tomorrow 08:00), from Phase 5. The end time is saved as `doNotDisturbUntil`, so it survives a restart; the submenu title and the tooltip show it. Muted toasts are dropped, not queued.
-- Start with Windows ✔, from Phase 6
-- Settings…, from Phase 6
+- Start with Windows ✔, from Phase 6 (not built yet)
+- Settings… (opens the settings window, §4.5)
 - Exit
 
 ### 4.4 Toast notifications
@@ -275,17 +276,17 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Debounced per session: one toast per session at a time (tag = session id, so a new one replaces the old). A second toast for the same session within 20 s goes to Action Center silently, without a pop-up.
 - Withdrawn from Action Center as soon as the session leaves the status it was about (permission answered, Done seen, session ended).
 
-### 4.5 Settings (JSON in `%LOCALAPPDATA%\ClaudeTray\settings.json` + simple settings window)
-The JSON file and its model (`AppSettings`) exist since the row rework; the file is re-read each time the session window opens, so it can be edited by hand until the settings window is built in Phase 6. Keys (camelCase, all `true` by default):
+### 4.5 Settings (JSON in `%LOCALAPPDATA%\ClaudeTray\settings.json` + settings window)
+The model is `AppSettings` in Core. The app watches the file, so hand edits apply at once; a file that can't be parsed leaves the current settings. The settings window (tray menu *Settings…* or the session window's ⚙) is a normal Mica window that follows the Windows color mode, built with the CommunityToolkit `SettingsCard` controls; every change saves at once. Keys (camelCase; booleans are `true` by default unless noted):
 - What a row shows: `showPermissionMode`, `showCurrentDirectory`, `showGitBranch`, `showGitChanges`, `showMemory`, `showBackgroundWork`, `showStepTimer`
 - `confirmExit`: ask before exiting from the session window
 - `rowClickAction` (`tab` / `window` / `none`): what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
 - `markSeenOnTerminalFocus` (default `false`): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
-- Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30), `notificationDelaySeconds` (5; a minimum for permission and plan toasts, see §4.4), `doNotDisturbUntil` (set by the tray menu)
-- Stale/working timeout
-- Remove ended sessions after N seconds
-- Start with Windows
-- Animate icon on/off
+- Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30; 0–600, 0 = every finished turn), `notificationDelaySeconds` (5; 0–60; a minimum for permission and plan toasts, see §4.4), `doNotDisturbUntil` (set by the tray menu or the settings window)
+- `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
+- `animateIcon`: animate the tray icon (§3.4)
+- Start with Windows (not built yet)
+- Numbers outside their range are clamped.
 
 ---
 
@@ -335,7 +336,7 @@ Example of the result:
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
 | **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Verified live (2026-12-04): closing the terminal window → `SessionEnd(other)` → Ended → removed after ~35 s; killing claude.exe → Unresponsive within 2 s → removed after exactly 2 min; Esc at a permission dialog (denial) and Esc while a tool runs → Idle within ~0.7 s via the transcript. Known gaps found: §2.4 items 6 and 7. |
 | **5. Notifications** ✅ | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (295 tests with the approved-permission fix). Verified live (2026-12-04): a toast 5 s after an unanswered permission; none when it's answered within 5 s, when its terminal is in front, or during DND (and none sent late once DND ends); Done toasts only for turns > 30 s; a toast is replaced or withdrawn when the session moves on; clicking it brings up the terminal and marks the session seen. DND was set through `settings.json`, not the tray menu. |
-| **6. Polish** | Hook installer UI, settings window, start with Windows, icon set (light/dark, animation), packaging (zip or MSIX). | Installable by someone else. |
+| **6. Polish** (in progress) | Hook installer UI, settings window ✅, start with Windows, icon set (light/dark, animation) ✅, app icon, packaging (zip or MSIX). | Installable by someone else. Settings window and icon set checked live (2026-12-04): changes in the window and hand edits to the file apply without a restart; the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Not yet checked live: switching the taskbar between light and dark. |
 
 ---
 
