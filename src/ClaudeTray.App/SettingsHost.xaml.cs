@@ -50,10 +50,17 @@ internal sealed partial class SettingsHost : UserControl
         Heading.Text = Title(page);
         _viewModel.Refresh();
         PageContent.Content = content;
+        var pinned = (content as IPinnedContent)?.Pinned;
+        PinnedContent.Content = pinned;
+        PinnedContent.Visibility = pinned is null ? Visibility.Collapsed : Visibility.Visible;
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
         if (forward is { } direction)
         {
             ViewTransition.SlideIn(Scroller, direction);
+            if (pinned is not null)
+            {
+                ViewTransition.SlideIn(PinnedContent, direction);
+            }
         }
     }
 

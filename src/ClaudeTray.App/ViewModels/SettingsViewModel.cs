@@ -19,6 +19,9 @@ internal sealed class SettingsViewModel : ObservableObject
 
     private AppSettings S => _settings.Current;
 
+    /// <summary>The settings as they are now, for the session list's preview.</summary>
+    public AppSettings Current => S;
+
     public bool ShowPermissionMode { get => S.ShowPermissionMode; set => Set(s => s with { ShowPermissionMode = value }); }
 
     public bool ShowCurrentDirectory { get => S.ShowCurrentDirectory; set => Set(s => s with { ShowCurrentDirectory = value }); }
