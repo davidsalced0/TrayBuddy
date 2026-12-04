@@ -3,12 +3,20 @@ using System.Text.Json.Serialization;
 namespace ClaudeTray.Core.Settings;
 
 /// <summary>
-/// What the user can customize (PLAN.md §4.5). Stored as JSON in <c>settings.json</c>, so it can
-/// be edited by hand until the settings window exists. Unknown or missing keys keep their defaults.
+/// What the user can customize (PLAN.md §4.5), in the settings window or by editing <c>settings.json</c>.
+/// Unknown or missing keys keep their defaults, and numbers are kept within their ranges.
 /// </summary>
 // Plain setters, not init: the System.Text.Json source generator resets init-only properties missing from the file to false.
 public sealed record AppSettings
 {
+    public const int MaxNotificationDelaySeconds = 60;
+    public const int MaxDoneNotificationMinSeconds = 600;
+    public const int MaxEndedRetentionSeconds = 600;
+
+    private int _doneNotificationMinSeconds = 30;
+    private int _notificationDelaySeconds = 5;
+    private int _endedRetentionSeconds = 30;
+
     // --- What a session row shows (the second line is the status; these fill the third) ---
 
     /// <summary>Claude's permission mode when it isn't the default: "auto mode", "plan mode"…</summary>
@@ -31,6 +39,15 @@ public sealed record AppSettings
 
     /// <summary>The timer for the current step (time in the current status), under the session timer.</summary>
     public bool ShowStepTimer { get; set; } = true;
+
+    // --- Sessions ---
+
+    /// <summary>How long an ended session stays in the list (0: removed at once). Crashed sessions have a fixed time.</summary>
+    public int EndedRetentionSeconds
+    {
+        get => _endedRetentionSeconds;
+        set => _endedRetentionSeconds = Math.Clamp(value, 0, MaxEndedRetentionSeconds);
+    }
 
     // --- Behavior ---
 
@@ -63,15 +80,23 @@ public sealed record AppSettings
     /// <summary>Notify when a long turn finishes (see <see cref="DoneNotificationMinSeconds"/>).</summary>
     public bool NotifyDone { get; set; } = true;
 
-    /// <summary>A finished turn is notified only if it took at least this long.</summary>
-    public int DoneNotificationMinSeconds { get; set; } = 30;
+    /// <summary>A finished turn is notified only if it took at least this long (0: every turn).</summary>
+    public int DoneNotificationMinSeconds
+    {
+        get => _doneNotificationMinSeconds;
+        set => _doneNotificationMinSeconds = Math.Clamp(value, 0, MaxDoneNotificationMinSeconds);
+    }
 
     /// <summary>
     /// How long a permission, question or plan may wait before it is notified. Most are answered
     /// within seconds, at the terminal, and never need a notification. Permissions and plans are
     /// also held until Claude Code reports them still waiting (~6 s), so for them this is a minimum.
     /// </summary>
-    public int NotificationDelaySeconds { get; set; } = 5;
+    public int NotificationDelaySeconds
+    {
+        get => _notificationDelaySeconds;
+        set => _notificationDelaySeconds = Math.Clamp(value, 0, MaxNotificationDelaySeconds);
+    }
 
     /// <summary>Notifications are muted until this time ("Do not disturb"); null when not muted.</summary>
     public DateTimeOffset? DoNotDisturbUntil { get; set; }

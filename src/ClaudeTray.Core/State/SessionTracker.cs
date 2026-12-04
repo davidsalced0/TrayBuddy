@@ -14,8 +14,8 @@ public sealed class SessionTracker
 {
     private readonly Dictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
 
-    /// <summary>How long an ended session stays in the list.</summary>
-    public TimeSpan EndedRetention { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>How long an ended session stays in the list (zero: it is removed at once).</summary>
+    public TimeSpan EndedRetention { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>How long an unresponsive session (process gone) stays in the list.</summary>
     public TimeSpan UnresponsiveRetention { get; init; } = TimeSpan.FromMinutes(2);
@@ -80,7 +80,8 @@ public sealed class SessionTracker
         var transition = SessionStateMachine.Apply(session, e);
 
         // After /clear the next SessionStart follows at once; don't show an "ended" row meanwhile.
-        if (session.Status == SessionStatus.Ended && string.Equals(session.EndReason, HookValues.EndReason.Clear, StringComparison.Ordinal))
+        if (session.Status == SessionStatus.Ended
+            && (EndedRetention <= TimeSpan.Zero || string.Equals(session.EndReason, HookValues.EndReason.Clear, StringComparison.Ordinal)))
         {
             _sessions.Remove(session.SessionId);
             updates.Add(new SessionUpdate(session, transition, Removed: true));
