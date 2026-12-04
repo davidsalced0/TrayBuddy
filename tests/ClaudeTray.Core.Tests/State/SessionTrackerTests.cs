@@ -88,6 +88,31 @@ public class SessionTrackerTests
     }
 
     [Fact]
+    public void Bringing_a_terminal_window_up_marks_only_its_finished_sessions_seen()
+    {
+        Ev[] sessions = [new("a"), new("b"), new("c")];
+        int[] pids = [100, 200, 300];
+        for (var i = 0; i < sessions.Length; i++)
+        {
+            _tracker.Apply(sessions[i].Start() with { ClaudePid = pids[i] });
+            _tracker.Apply(sessions[i].Prompt() with { ClaudePid = pids[i] });
+        }
+
+        _tracker.Apply(sessions[0].Stopped() with { ClaudePid = 100 }); // a: Done, window 1
+        _tracker.Apply(sessions[2].Stopped() with { ClaudePid = 300 }); // c: Done, window 2
+        _tracker.SetTerminalWindow(100, null, 1);
+        _tracker.SetTerminalWindow(200, null, 1); // b: still working, window 1
+        _tracker.SetTerminalWindow(300, null, 2);
+
+        var updates = _tracker.MarkSeenInWindow(1, Ev.T0.AddMinutes(1));
+
+        Assert.Equal("a", Assert.Single(updates).Session.SessionId);
+        Assert.Equal(Idle, _tracker.Find("a")!.Status);
+        Assert.Equal(Thinking, _tracker.Find("b")!.Status);
+        Assert.Equal(Done, _tracker.Find("c")!.Status);
+    }
+
+    [Fact]
     public void Interrupt_for_an_unknown_session_returns_null()
     {
         Assert.Null(_tracker.ReportInterrupt("nope", Ev.T0));

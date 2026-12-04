@@ -58,9 +58,11 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void Notification_settings_and_row_click_action_are_read_and_written_as_documented()
     {
-        var s = SettingsStore.Parse("""{ "rowClickAction": "window", "notifyDone": false, "doneNotificationMinSeconds": 90, "doNotDisturbUntil": "2026-12-04T08:00:00+01:00" }""");
+        var s = SettingsStore.Parse("""{ "rowClickAction": "window", "markSeenOnTerminalFocus": true, "notifyDone": false, "doneNotificationMinSeconds": 90, "doNotDisturbUntil": "2026-12-04T08:00:00+01:00" }""");
 
         Assert.Equal(RowClickAction.Window, s.RowClickAction);
+        Assert.True(s.MarkSeenOnTerminalFocus);
+        Assert.False(new AppSettings().MarkSeenOnTerminalFocus);
         Assert.False(s.NotifyDone);
         Assert.True(s.NotifyNeedsYou);
         Assert.Equal(90, s.DoneNotificationMinSeconds);

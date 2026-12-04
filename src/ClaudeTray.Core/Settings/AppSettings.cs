@@ -37,6 +37,14 @@ public sealed record AppSettings
     /// <summary>Ask before exiting from the session window. The tray menu's Exit never asks.</summary>
     public bool ConfirmExit { get; set; } = true;
 
+    /// <summary>
+    /// A finished session also counts as seen (Done → Idle) when its terminal window comes to the
+    /// front, or is already in front when the turn ends. Off by default: then only clicking its row
+    /// or notification, or a new prompt, clears Done. A window can hold several tabs, so bringing it
+    /// up clears every finished session in it, not only the tab you look at.
+    /// </summary>
+    public bool MarkSeenOnTerminalFocus { get; set; }
+
     /// <summary>What clicking a session's row (or its notification) does in the terminal.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<RowClickAction>))]
     public RowClickAction RowClickAction { get; set; } = RowClickAction.Tab;
