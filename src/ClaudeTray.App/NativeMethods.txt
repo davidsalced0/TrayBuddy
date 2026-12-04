@@ -1,0 +1,10 @@
+// UI Automation, to select a session's Windows Terminal tab (TerminalTabSelector).
+CUIAutomation
+IUIAutomation
+IUIAutomationElement
+IUIAutomationElementArray
+IUIAutomationSelectionItemPattern
+TreeScope
+UIA_PROPERTY_ID
+UIA_CONTROLTYPE_ID
+UIA_PATTERN_ID

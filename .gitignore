@@ -1,0 +1,19 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+.idea/
+
+# Claude Code local settings (machine-specific, contains absolute paths)
+.claude/settings.local.json
+.claude/*.bak-*
+
+# Raw hook logs may contain prompts and tool output; keep them out of git
+*.events.jsonl

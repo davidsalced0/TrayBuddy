@@ -1,0 +1,348 @@
+# ClaudeTrayStatus — Design Plan
+
+A Windows 11 tray app (C#, WinUI 3) that shows the live state of every Claude Code CLI session running in your terminals, and tells you when one needs you.
+
+---
+
+## 1. How we learn what Claude Code is doing
+
+**Claude Code hooks** are the right signal source. Claude Code runs a command at each lifecycle event and sends JSON on stdin. The JSON always includes `session_id`, `transcript_path`, `cwd`, `hook_event_name` and `permission_mode`, plus fields specific to the event. That gives us push-based, accurate state with no screen-scraping and no polling of the terminal.
+
+Options considered:
+
+| Option | Verdict |
+|---|---|
+| **Hooks → small helper exe → named pipe → tray app** | ✅ **Chosen.** Fast, works offline, and the helper can walk the process tree (claude PID, terminal window). |
+| Hooks of type `http` → localhost endpoint in the tray app | Simpler setup, but we lose process info (PID / terminal window), so we can't detect crashes or focus the terminal. Kept as a possible fallback. |
+| Tail `transcript_path` JSONL files | Useful as a *supplementary* signal (see §3.3), too fragile as the main one. |
+| Read the console buffer / window title | Fragile, depends on the terminal. Rejected. |
+
+### Hook events we subscribe to (verified in Phase 0, Claude Code 2.1.335)
+
+| Hook event | What it tells us |
+|---|---|
+| `SessionStart` | Session opened. `source`: `startup`, `resume` (old session_id, **new claude PID**), `clear` (**new** session_id, same PID), `compact` (same session_id) |
+| `UserPromptSubmit` | A turn starts. Also fires **synthetically** when a subagent hands back (`<agent-message …>` prompt) |
+| `PreToolUse` | About to run a tool (`tool_name`, `tool_input`, `tool_use_id`, and `agent_id` when inside a subagent) |
+| `PostToolUse` / `PostToolUseFailure` | Tool finished |
+| `PermissionRequest` | **A dialog is waiting on the user**: a tool permission, an `AskUserQuestion` question, or `ExitPlanMode` plan approval. Arrives ~1.5 s after `PreToolUse` |
+| `Notification` | `permission_prompt` (~6 s after `PermissionRequest`, once, only if still unanswered), `idle_prompt` (60 s after `Stop`), `elicitation_dialog` (MCP), `auth_success` |
+| `SubagentStart` / `SubagentStop` | Real subagents. `SubagentStop` **without** a start and with empty `agent_type` = internal helper agent → ignore |
+| `PreCompact` / `PostCompact` | Compaction (`trigger`: `manual` / `auto`) |
+| `Stop` | Main turn finished. `background_tasks` lists still-running subagents / shells |
+| `StopFailure` | Turn ended by an API error (not seen yet in the spike) |
+| `SessionEnd` | `reason`: `clear`, `prompt_input_exit`, `other` (tab closed / headless), `logout` |
+
+Not delivered by hooks (they must come from the **transcript**, see §3.3):
+- **Permission denied** (no `PermissionDenied`, no `Stop`)
+- **Esc interrupt** (no `Stop`)
+
+Both write a transcript line with `type=user`, `rowSource=harness` and text starting with `[Request interrupted by user`.
+
+---
+
+## 2. Session states
+
+### 2.1 State catalog
+
+| # | State | Category | Meaning | Tray color / icon | Toast? |
+|---|---|---|---|---|---|
+| 1 | **Ready** | Idle | Session opened, no prompt yet | Gray outline | No |
+| 2 | **Thinking** | Working | A turn is running, no tool in progress | Blue, animated | No |
+| 3 | **Running tool** | Working | `PreToolUse` without its `PostToolUse` yet. Detail: "Bash: npm test", "Edit: Foo.cs" | Blue, animated | No |
+| 4 | **Waiting on subagents** | Working | Main turn has stopped but `background_tasks` has running subagents. It will continue by itself | Blue, animated + badge | No |
+| 5 | **Compacting** | Working | Between `PreCompact` and `PostCompact` | Blue, animated | No |
+| 6 | **Needs permission** | Attention | `PermissionRequest` for a normal tool | **Orange**, pulsing | **Yes**, after a 5 s grace period |
+| 7 | **Needs answer** | Attention | `PermissionRequest` for `AskUserQuestion`, or `Notification(elicitation_dialog)` | **Orange**, pulsing | **Yes**, after 5 s |
+| 8 | **Plan ready** | Attention | `PermissionRequest` for `ExitPlanMode` | **Orange**, pulsing | **Yes**, after 5 s |
+| 9 | **Done (unseen)** | Attention-lite | `Stop` with no running subagents, and you haven't looked yet | **Green** dot | Only if the turn took > 30 s |
+| 10 | **Idle** | Idle | Done and seen, or interrupted / denied by you (you were there) | Gray | No |
+| 11 | **Error** | Attention | `StopFailure` | **Red** | **Yes** |
+| 12 | **Unresponsive** | Problem | claude.exe is gone without `SessionEnd` (crash) | Red / gray, dashed | No |
+| 13 | **Ended** | Terminal | `SessionEnd`. Removed after 30 s (or replaced at once on `/clear`) | — | No |
+
+**Badges (not states):** `permission_mode` (`default` / `auto` / `plan` / `acceptEdits` / `bypassPermissions`), running subagents, running background shells (from `Stop.background_tasks`).
+
+### 2.2 Transitions
+
+```
+ SessionStart(startup) ──► [Ready]
+ SessionStart(resume)  ──► [Idle]                 (re-bind to the new claude PID)
+ SessionStart(clear)   ──► [Ready]                (new row replaces the ended one with the same PID)
+ SessionStart(compact) ──► (no change)
+
+ UserPromptSubmit ─────────────────────► [Thinking]           from ANY state
+ PreToolUse (main thread) ─────────────► [Running tool]
+ PostToolUse / PostToolUseFailure ─────► [Thinking]           (main thread)
+ PermissionRequest ────────────────────► [Needs permission] / [Needs answer] / [Plan ready]  (by tool_name)
+ Notification(elicitation_dialog) ─────► [Needs answer]
+ Notification(permission_prompt) ──────► (stay; mark "notified", used for toast timing only)
+ Notification(idle_prompt) ────────────► (ignored)
+
+ Stop, no running subagents ───────────► [Done (unseen)]  ──user looked──► [Idle]
+ Stop, running subagents ──────────────► [Waiting on subagents] ──(synthetic UserPromptSubmit)──► [Thinking]
+ StopFailure ──────────────────────────► [Error]
+
+ PreCompact ───────────────────────────► [Compacting]
+ PostCompact(manual) ──────────────────► [Idle]
+ PostCompact(auto) ────────────────────► [Thinking]
+
+ Transcript: "[Request interrupted by user…" ──► [Idle]   (Esc or permission denied)
+ claude.exe died, no SessionEnd ──────────────► [Unresponsive] ──2 min──► removed
+ SessionEnd(clear) ───────────────────────────► removed at once (a new session follows)
+ SessionEnd(other reasons) ───────────────────► [Ended] ──30 s──► removed
+```
+
+Rules:
+- **Subagent events don't change the main state.** Tool events with `agent_id` only update the detail line ("subagent: Glob **/*.ps1").
+- **Subagent count:** +1 on `SubagentStart`, −1 on a `SubagentStop` whose `agent_id` we saw start. Ignore unmatched `SubagentStop`s (internal helpers). `Stop.background_tasks` is the source of truth and replaces the counter on every `Stop`.
+- **Parallel tools:** `PreToolUse` can fire several times before the matching `PostToolUse`s (seen with 6 WebSearch calls). Track open `tool_use_id`s and stay in Running tool until all are closed.
+- **Attention states** stay until an event shows the user acted: `PostToolUse` of that tool, `UserPromptSubmit`, `Stop`, or the transcript interrupt marker.
+- **Toasts** for attention states wait 5 s. Permissions answered quickly (common) never produce a toast.
+- **"User looked"** = the user **clicked the session's row** in the session window (§4.2), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.)
+
+### 2.3 Aggregate tray icon (many sessions)
+
+The tray icon shows the **highest-priority** state across all sessions:
+
+`Error > Needs permission / answer / Plan ready > Done (unseen) > Working > Unresponsive > Idle > (no sessions)`
+
+The tooltip shows a summary, e.g. `Claude: 1 needs you · 2 working · 1 done`.
+
+### 2.4 Remaining gaps
+
+1. **Tray app not running when events fire.** The hook also writes a per-session snapshot file, so the app can rebuild state when it starts.
+2. **Long thinking with no events** is normal. Never mark a session Unresponsive for silence; only when claude.exe is dead.
+3. **A background shell finishing** fires no hook. Only shown as a badge until the next `Stop`.
+4. **Transcript format is internal** to Claude Code and may change. We match only the interrupt marker, and the parser fails safe (no match = state unchanged).
+5. **Tab-level focus** relies on the tab being named after claude's console title (§4.2). A renamed tab, `suppressApplicationTitle`, or claude in a pane that isn't focused defeats it; then we focus the window only. The exact pane is never selected.
+
+---
+
+## 3. Architecture
+
+```
+┌──────────── PowerShell / Windows Terminal ────────────┐
+│  pwsh ─ claude.exe ─ bash ─ bash                       │
+│                          └─ ClaudeTray.Hook.exe (stdin)│
+└──────────────────────┬─────────────────────────────────┘
+                       │ 1) named pipe  \\.\pipe\ClaudeTrayStatus  (fire & forget, 300 ms timeout)
+                       │ 2) snapshot    %LOCALAPPDATA%\ClaudeTray\sessions\<session_id>.json
+                       ▼
+┌──────────────── ClaudeTray.App (WinUI 3) ─────────────┐
+│ PipeServer → SessionStore (state machine per session) │
+│ ProcessWatcher (claude PID alive?)                    │
+│ TranscriptWatcher (interrupt / denial detection)      │
+│ WindowLocator (claude PID → Windows Terminal window)  │
+│ TrayIconService · FlyoutWindow · ToastService         │
+│ HookInstaller · Settings                              │
+└────────────────────────────────────────────────────────┘
+```
+
+### 3.1 Projects (one solution)
+
+| Project | Type | Responsibility |
+|---|---|---|
+| `ClaudeTray.Core` | .NET class library | Event models (`HookEvent`), `SessionState` enum, the **pure state machine** (`SessionStateMachine.Apply(state, evt) → state`), the aggregation rules, settings model. No UI. 100% unit-testable. |
+| `ClaudeTray.Hook` | Console exe, **Native AOT** | Reads stdin, adds process info, sends to the pipe, appends to the session journal, **always exits 0 fast** (measured ~50–60 ms per event including ~36 ms of process launch) so it never slows Claude down. |
+| `ClaudeTray.App` | WinUI 3 (Windows App SDK) | Tray icon, flyout, toasts, pipe server, installer UI. |
+| `ClaudeTray.Tests` | xUnit | State machine tests driven by recorded hook payloads from Phase 0. |
+
+### 3.2 The hook helper (`ClaudeTray.Hook.exe`)
+- Single registration for every event: `ClaudeTray.Hook.exe` (it reads `hook_event_name` from the JSON).
+- Adds:
+  - `claudePid`: walk up the process tree until `claude.exe`. Hooks run through Git Bash, so it isn't the direct parent (verified in Phase 0).
+  - `claudeStart`: claude.exe start time, so the app can detect reused PIDs.
+  - `shellPid`: the PowerShell process above it.
+  - `timestamp`.
+  - The window is **not** resolved here: `AttachConsole` has side effects on the calling process's console, so the app does it (§3.3).
+- Trims `tool_input` to a short summary (command's first line, file name) so we never push large payloads or secrets into the pipe. **Never forwards prompt text or file contents.**
+- Keeps a per-session journal (`%LOCALAPPDATA%\ClaudeTray\sessions\<id>.jsonl`): appends each envelope, restarts it at `Stop` (no running subagents) and non-compact `SessionStart`, deletes it at `SessionEnd`. Replaying it gives the same state as the full history, so the app can recover after starting late.
+- Fails silently. A missing tray app must never break Claude Code.
+
+### 3.3 Tray app internals
+- **PipeServer:** `NamedPipeServerStream`, current-user ACL only, newline-delimited JSON.
+- **SessionStore:** `ObservableCollection<SessionViewModel>` keyed by `session_id`, updated on the UI thread through `DispatcherQueue`.
+- **ProcessWatcher:** every 5 s, checks `claudePid` is alive (and still the same process: compare start time to avoid reused PIDs). Dead without `SessionEnd` → Unresponsive → removed after a grace period.
+- **TranscriptWatcher:** while a session is Working or in an attention state, watches its `transcript_path` (poll the file length every ~1 s, read only the new bytes). A new line with `type=user`, `rowSource=harness` and text starting with `[Request interrupted by user` → Idle. Covers Esc and permission denial, which fire no hook. Stops watching when the session is Idle/Done.
+- **WindowLocator:** `AttachConsole(claudePid)` → `GetConsoleWindow()` (a hidden `PseudoConsoleWindow`) → `GetAncestor(GA_ROOTOWNER)` = the Windows Terminal window (`CASCADIA_HOSTING_WINDOW_CLASS`) → `FreeConsole()`. Done once per claude PID, serialized (a process has one console at a time), cached. Verified in Phase 0.
+- **On startup:** load snapshot files, drop those whose PID is dead.
+
+### 3.4 Tray icon in WinUI 3
+WinUI 3 has **no built-in NotifyIcon**. Options:
+- ✅ **H.NotifyIcon.WinUI** (NuGet): tray icon and right-click menu (native popup menu mode). In use since Phase 2.
+- Alternative: P/Invoke `Shell_NotifyIcon` yourself via **CsWin32**, if we want zero dependencies.
+
+The left-click session window is **our own WinUI `Window`**, not H.NotifyIcon's built-in tray popup, so we control the acrylic backdrop, placement and behavior fully (§4.2).
+
+Icons: a small set of `.ico` files (16/20/24/32 px, light and dark taskbar versions) for each category. "Working" uses 4–8 frames swapped on a timer (about 150 ms; it can be turned off in settings). Follow the taskbar theme (`SystemUsesLightTheme` registry value / `UISettings`).
+
+---
+
+## 4. UI / UX
+
+### 4.1 Tray icon
+- **Hover tooltip:** aggregate summary.
+- **Left click:** opens or closes the **session window** (§4.2).
+- **Right click:** command menu (§4.3). No session list there any more.
+- **Middle click (optional, later):** jump to the most urgent session.
+
+### 4.2 Session window (left click)
+
+An acrylic window anchored above the tray corner, like Windows 11's Quick Settings and calendar flyouts. Sessions are **grouped by status**:
+
+```
+┌──────────────────────────────────────┐
+│ Claude Code      1 needs you · 1 done│
+├──────────────────────────────────────┤
+│ NEEDS YOU                            │
+│ ● my-api                       02:14 │
+│   Needs permission · Bash: npm test  │
+│   [plan]                             │
+│ WORKING                              │
+│ ◐ web-client                   00:41 │
+│   Running tool · Edit: Login.tsx     │
+│   [2 subagents]                      │
+│ DONE                                 │
+│ ✓ infra                        05:02 │
+│   Finished in 3m 12s                 │
+├──────────────────────────────────────┤
+│ 1 hidden session          ⚙   ⏻      │
+└──────────────────────────────────────┘
+```
+
+#### Look and placement
+- WinUI 3 `Window` with **`DesktopAcrylicBackdrop`** (follows light/dark theme automatically). System acrylic turns solid when the window is inactive, which doesn't matter because the window closes when it loses focus.
+- Borderless: `OverlappedPresenter` without title bar (`SetBorderAndTitleBar(true, false)`), which keeps Windows 11's rounded corners and shadow. Not resizable, no min/max, always on top, and **not shown in the taskbar or Alt+Tab** (`AppWindow.IsShownInSwitchers = false`).
+- **Placement:** in the corner of the work area next to the notification area, 12 px from the edges, on the monitor where the icon was clicked. The taskbar edge (bottom/top/left/right) comes from comparing that monitor's work area with its full bounds. Sizes are in effective pixels, scaled with the monitor's DPI.
+- **Size:** 380 px wide. Height fits the content, up to 70% of the work area; beyond that the list scrolls.
+- A short slide-and-fade entrance like the system flyouts.
+
+#### Behavior
+- Left click on the icon **toggles** it. It also closes on **click outside** (focus lost), **Esc**, and after **clicking a row**.
+- A click on the icon that arrives within ~300 ms of a focus-lost close is ignored. Otherwise clicking the icon to close the window would close it and reopen it straight away.
+- Created once, then shown and hidden (opens instantly, keeps scroll position).
+- **Updates live** while open. Elapsed times tick every second, only while it's visible.
+- **Opening it changes no state.** Done rows stay green until you click them.
+- Keyboard: arrow keys move between rows, Enter acts like a click, Esc closes. Rows have screen-reader names.
+
+#### Content
+- **Header:** "Claude Code" and the same summary as the tooltip.
+- **Groups**, in this order, empty ones hidden (they map 1:1 to `StatusCategory` in Core):
+  1. **Needs you**: Error, Needs permission, Needs answer, Plan ready
+  2. **Working**: Thinking, Running tool, Waiting on subagents, Compacting
+  3. **Done**
+  4. **Idle**: Ready, Idle
+  5. **Problems**: Unresponsive
+
+  Within a group, the most recent status change comes first.
+- **Row:**
+  - Line 1: status glyph (Segoe Fluent Icons, same colors as the tray icon), **session name**, and on the right **how long the session has been open** (since claude.exe started).
+  - Line 2: status name · detail (tool summary, Claude's question, error text, or "Finished in 3m 12s" for Done). One line, trimmed with "…". On the right, under the session timer, the **step timer**: time in the current status, only while something is going on (working or waiting for you).
+  - Line 3, only when there's something to show: a quiet plain-text line, parts joined with " · ": permission mode (when not `default`), working folder (when Claude `cd`'d away from where it started), git branch, uncommitted changes, live memory of the whole session (claude.exe and its child processes, private working set, sampled every second while the window is open), running subagents and background shells, and "headless" for sessions without a terminal window. Each part can be turned off in the settings (§4.5).
+  - Tooltip: launch and current folder, session id, and which window it's in.
+  - Session name = last folder of the **launch directory** (the first `cwd` seen, renewed by a startup or resume), so it never changes when Claude runs `cd`. Duplicate names are disambiguated (`api (2)`).
+- **Click a row:** brings its Windows Terminal window to the front (restored if minimized), marks the session seen (Done → Idle), and closes the window. It first selects the session's tab (see the implementation notes). The `rowClickAction` setting (§4.5) will choose between tab, window only, or no action. Rows of headless/editor sessions can't be focused.
+- **Right-click a row:** *Open folder*, *Copy path*, *Copy session id*, *Remove from list*.
+- **Empty state:** "No Claude Code sessions". If the hook isn't installed or needs repair, a warning bar with an *Install* / *Repair* button.
+- **Footer:** "N hidden sessions" (click to show them, same as the menu toggle), settings ⚙ (shown from Phase 6), exit ⏻. The exit button asks for confirmation (a small flyout) unless `confirmExit` is off; the tray menu's Exit never asks.
+
+#### Implementation notes
+- `SessionWindow` (XAML) + `SessionListViewModel` with grouped `SessionItemViewModel`s, **updated in place by session id**, so rows don't flicker or lose focus when an event arrives.
+- Placement math goes in Core as a pure function (`FlyoutPlacement.Calculate(workArea, bounds, anchor, size, margin)`) with unit tests for each taskbar edge and DPI. The window only applies the result.
+- Focus: when you click a row, our process is in the foreground, so `SetForegroundWindow` on the terminal window is allowed (`ShowWindow(SW_RESTORE)` first if it's minimized).
+- Tab: Windows Terminal names each tab after the console title of the program in its focused pane, and exposes its tabs through UI Automation (`TabItem` with `SelectionItemPattern`). So `TerminalTabSelector` reads claude's console title (`AttachConsole` + `GetConsoleTitle`) and selects the tab of that window with that name. When several tabs share it (two fresh "✳ Claude Code"), it sets a unique title on claude's console for a moment (ConPTY passes it to the tab within ~100 ms), selects the tab showing it, and puts the old title back unless claude changed it meanwhile. UI Automation calls run off the UI thread, because our own window is a UI Automation provider. Measured: ~20–80 ms, ~90 ms with a collision. Any failure leaves only the window focus.
+- The tray icon's `LeftClickCommand` toggles the window; `NoLeftClickDelay` is already on, so there's no double-click wait.
+- Core additions: "Finished in …" text from `LastTurnDuration`, duplicate-name disambiguation, and group labels for `StatusCategory`.
+
+### 4.3 Right-click menu (commands only)
+- Show headless and editor sessions ✔ (exists since Phase 2)
+- Install / Repair hooks (label shows the current state)
+- Do not disturb (mute toasts: 30 min / 1 h / until tomorrow), from Phase 5
+- Start with Windows ✔, from Phase 6
+- Settings…, from Phase 6
+- Exit
+
+### 4.4 Toast notifications
+`AppNotificationManager` (Windows App SDK). Sent on entering Needs permission, Needs answer or Error, and (optionally) Done after a long turn.
+- Text: `ProjectName needs your permission — Bash: rm -rf dist`
+- Click → does what `rowClickAction` (§4.5) says, like a row click: select the tab, bring up the window, or nothing.
+- Skipped if that terminal window is already in the foreground (you're already looking at it).
+- Debounced per session.
+
+### 4.5 Settings (JSON in `%LOCALAPPDATA%\ClaudeTray\settings.json` + simple settings window)
+The JSON file and its model (`AppSettings`) exist since the row rework; the file is re-read each time the session window opens, so it can be edited by hand until the settings window is built in Phase 6. Keys (camelCase, all `true` by default):
+- What a row shows: `showPermissionMode`, `showCurrentDirectory`, `showGitBranch`, `showGitChanges`, `showMemory`, `showBackgroundWork`, `showStepTimer`
+- `confirmExit`: ask before exiting from the session window
+- `rowClickAction` *(planned)*: what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
+- Toasts on/off per category, minimum turn length before a "Done" toast
+- Stale/working timeout
+- Remove ended sessions after N seconds
+- Start with Windows
+- Animate icon on/off
+
+---
+
+## 5. Hook installation
+
+The app's *Install hooks* command:
+1. Reads `~/.claude/settings.json` (creates it if missing) and saves a timestamped backup.
+2. **Merges** (never replaces) one entry per event, pointing at the installed `ClaudeTray.Hook.exe`, marked so we can find it again (by exact command path).
+3. Leaves the user's other hooks alone. *Uninstall* removes only our entries.
+4. Detects when our entries are missing or out of date (exe moved) and offers *Repair*.
+
+Example of the result:
+```json
+{
+  "hooks": {
+    "Stop": [ { "hooks": [ { "type": "command", "command": "\"C:\\...\\ClaudeTray.Hook.exe\"", "timeout": 5 } ] } ],
+    "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command", "command": "\"C:\\...\\ClaudeTray.Hook.exe\"", "timeout": 5 } ] } ]
+  }
+}
+```
+
+---
+
+## 6. Tech choices
+
+| Topic | Choice |
+|---|---|
+| Runtime | .NET 10 (LTS) |
+| UI | WinUI 3 / Windows App SDK (latest stable), **unpackaged** (simpler for a tray app + hook exe path; packaged MSIX can come later) |
+| Tray | H.NotifyIcon.WinUI |
+| MVVM | CommunityToolkit.Mvvm |
+| Interop | CsWin32 (process tree, `SetForegroundWindow`, window lookup) |
+| JSON | System.Text.Json source generators (AOT-safe in the hook) |
+| IPC | Named pipe, current-user only |
+| Single instance | `AppInstance.FindOrRegisterForKey` |
+| Tests | xUnit + recorded payload fixtures |
+
+---
+
+## 7. Delivery phases
+
+| Phase | Goal | Done when |
+|---|---|---|
+| **0. Spike** ✅ | Register a logging hook for every event, use Claude Code normally (prompts, tools, permission yes/no, AskUserQuestion, Esc interrupt, subagents, `/compact`, `/clear`, exit, rate limit if possible). Save the payloads as test fixtures. | We have the real event sequences and the §1/§2 tables are confirmed or fixed. |
+| **1. Core + Hook** ✅ | `ClaudeTray.Core` state machine + aggregation, `ClaudeTray.Hook` AOT exe, unit tests replaying the fixtures. | Tests green (131), hook ~50–60 ms per event. |
+| **2. Minimal tray** ✅ | WinUI app, pipe server, tray icon changes color with the aggregate state, tooltip. | Icon follows a real session live. |
+| **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
+| **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Process exit and interrupt detection are covered by unit tests of their parts (state machine, tail, detector) but not yet exercised end to end; try Esc during a turn and closing a terminal. |
+| **5. Notifications** | Toasts, DND, foreground suppression. | — |
+| **6. Polish** | Hook installer UI, settings window, start with Windows, icon set (light/dark, animation), packaging (zip or MSIX). | Installable by someone else. |
+
+---
+
+## 8. Decisions (agreed 2026-12-03)
+1. Toasts by default: Needs permission, Needs answer, Error. Done only for turns > 30 s.
+2. Packaging: unpackaged first, MSIX later.
+3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)*
+4. Only Windows Terminal needs "focus" support.
+5. The hook is registered **once, globally**, in `~/.claude/settings.json`, pointing at a fixed copy in `%LOCALAPPDATA%\Programs\ClaudeTray\hook\` (dev: `tools/dev/deploy-hook.ps1`; the exe also has `--install`, `--uninstall`, `--status`).
+6. **Only sessions in a Windows Terminal window are shown** by default. Headless (`claude -p`) and editor-hosted sessions are tracked but hidden; a menu toggle shows them.
+7. **Left click opens an acrylic session window**, anchored above the tray corner and grouped by status (§4.2). **Right click is commands only** (§4.3).
+
+## 9. Verified toolchain (2026-12-03)
+- .NET SDK 10.0.402 builds an unpackaged WinUI 3 app with `dotnet build` (Microsoft.WindowsAppSDK 2.7.0 + H.NotifyIcon.WinUI 2.4.1).
+- Native AOT works through VS Build Tools 2026 (MSVC 14.51), but `vswhere.exe` must be on PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`).
+- Claude Code 2.1.335 (has hooks).

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ClaudeTray.Core</RootNamespace>
+    <!-- Referenced by the Native AOT hook, so it must stay trim/AOT safe. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClaudeTray.Core.Tests" />
+  </ItemGroup>
+
+</Project>
