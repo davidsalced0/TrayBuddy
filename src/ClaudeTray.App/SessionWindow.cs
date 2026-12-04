@@ -263,6 +263,8 @@ internal sealed class SessionWindow : Window
         SampleMemory();
         _extraHeightPx = 0;
         _root.RequestedTheme = SystemTheme.Current;
+        var shade = SystemTheme.IsLight ? (byte)0xF3 : (byte)0x2E; // close to what the acrylic comes out as
+        WindowEraseColor.Set(WindowNative.GetWindowHandle(this), shade, shade, shade);
         _root.Visibility = Visibility.Visible;
         Refresh();
         Place();
