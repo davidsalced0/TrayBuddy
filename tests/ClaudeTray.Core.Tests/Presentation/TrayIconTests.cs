@@ -48,9 +48,12 @@ public class TrayIconTests
     }
 
     [Fact]
-    public void A_beat_pulses_once_and_fits_the_cycle()
+    public void A_beat_turns_the_spinner_once_pulses_once_and_fits_the_cycle()
     {
         Assert.Equal(0, TrayAnimation.FrameCount % TrayAnimation.BeatFrames);
+        Assert.Equal(0f, TrayAnimation.SpinnerDegrees(0));
+        Assert.Equal(180f, TrayAnimation.SpinnerDegrees(TrayAnimation.BeatFrames / 2));
+        Assert.Equal(0f, TrayAnimation.SpinnerDegrees(TrayAnimation.BeatFrames));
         Assert.Equal(0f, TrayAnimation.Pulse(0), 3);
         Assert.Equal(1f, TrayAnimation.Pulse(TrayAnimation.BeatFrames / 2), 3);
         Assert.Equal(TrayAnimation.Pulse(1), TrayAnimation.Pulse(TrayAnimation.BeatFrames - 1), 3);

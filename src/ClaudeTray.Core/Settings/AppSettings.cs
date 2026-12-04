@@ -122,7 +122,7 @@ public enum TrayIconStyle
     [JsonStringEnumMemberName("dynamic")]
     Dynamic,
 
-    /// <summary>Plain colored dots and rings; Working and Needs you pulse.</summary>
+    /// <summary>Colored discs and rings with a turning arc and a pulse; plain dots when not animated.</summary>
     [JsonStringEnumMemberName("simple")]
     Simple,
 }

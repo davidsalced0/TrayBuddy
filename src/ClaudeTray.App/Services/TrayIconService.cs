@@ -34,6 +34,7 @@ internal sealed class TrayIconService : IDisposable
     private readonly MenuFlyoutItem _hookItem;
     private TrayLook? _currentLook;
     private TrayIconStyle _currentStyle;
+    private bool _currentAnimated;
     private int _frame;
 
     public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, SessionActions actions, Action toggleWindow)
@@ -116,10 +117,12 @@ internal sealed class TrayIconService : IDisposable
 
         var look = TrayLooks.For(aggregate.Top);
         var style = _settings.Current.TrayIconStyle;
-        if (look != _currentLook || style != _currentStyle)
+        var animated = _settings.Current.AnimateIcon;
+        if (look != _currentLook || style != _currentStyle || animated != _currentAnimated)
         {
             _currentLook = look;
             _currentStyle = style;
+            _currentAnimated = animated;
             _frame = 0;
             ShowIcon();
         }
@@ -142,7 +145,7 @@ internal sealed class TrayIconService : IDisposable
         }
     }
 
-    private void ShowIcon() => _taskbarIcon.Icon = _icons.Get(_currentStyle, _currentLook ?? TrayLook.NoSessions, _frame);
+    private void ShowIcon() => _taskbarIcon.Icon = _icons.Get(_currentStyle, _currentAnimated, _currentLook ?? TrayLook.NoSessions, _frame);
 
     /// <summary>The timer only runs while there is something to move, so the app is otherwise idle.</summary>
     private void UpdateAnimation()

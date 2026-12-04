@@ -13,6 +13,9 @@ public static class TrayAnimation
 
     public static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(150);
 
+    /// <summary>Where the spinner arc starts, in degrees clockwise from the top: one turn a beat.</summary>
+    public static float SpinnerDegrees(int frame) => 360f * (Wrap(frame) % BeatFrames) / BeatFrames;
+
     // Ahead, left and hold, across to the right and hold, back ahead and rest.
     private static readonly float[] Looking =
     [
