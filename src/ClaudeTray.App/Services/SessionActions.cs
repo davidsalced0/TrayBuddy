@@ -25,7 +25,7 @@ internal sealed class SessionActions
     /// <summary>The session window should open.</summary>
     public event EventHandler? ShowRequested;
 
-    /// <summary>The settings window should open.</summary>
+    /// <summary>The session window should show the settings.</summary>
     public event EventHandler? SettingsRequested;
 
     /// <summary>The user chose Exit.</summary>
@@ -35,11 +35,7 @@ internal sealed class SessionActions
 
     public void RequestExit() => ExitRequested?.Invoke(this, EventArgs.Empty);
 
-    public void OpenSettings()
-    {
-        RequestClose();
-        SettingsRequested?.Invoke(this, EventArgs.Empty);
-    }
+    public void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
     /// Click on a row: by default select the session's tab and bring its terminal to the front
