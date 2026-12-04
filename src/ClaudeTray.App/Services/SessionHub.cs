@@ -12,10 +12,12 @@ namespace ClaudeTray.App.Services;
 internal sealed class SessionHub : IAsyncDisposable
 {
     private static readonly TimeSpan PruneInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PermissionCheckInterval = TimeSpan.FromSeconds(1);
 
     private readonly DispatcherQueue _ui;
     private readonly PipeServer _pipe;
     private readonly DispatcherQueueTimer _pruneTimer;
+    private readonly DispatcherQueueTimer _permissionTimer;
     private readonly HashSet<(int Pid, DateTimeOffset? Start)> _lookupsInFlight = [];
 
     public SessionHub(DispatcherQueue ui)
@@ -25,6 +27,9 @@ internal sealed class SessionHub : IAsyncDisposable
         _pruneTimer = ui.CreateTimer();
         _pruneTimer.Interval = PruneInterval;
         _pruneTimer.Tick += (_, _) => Prune();
+        _permissionTimer = ui.CreateTimer();
+        _permissionTimer.Interval = PermissionCheckInterval;
+        _permissionTimer.Tick += (_, _) => AssumePermissionsAnswered();
     }
 
     /// <summary>Raised on the UI thread whenever what the tray shows may have changed.</summary>
@@ -97,12 +102,14 @@ internal sealed class SessionHub : IAsyncDisposable
         Recover();
         _pipe.Start();
         _pruneTimer.Start();
+        _permissionTimer.Start();
         AppLog.Info($"Listening on pipe {AppPaths.PipeName}");
     }
 
     public async ValueTask DisposeAsync()
     {
         _pruneTimer.Stop();
+        _permissionTimer.Stop();
         await _pipe.DisposeAsync().ConfigureAwait(false);
     }
 
@@ -246,6 +253,22 @@ internal sealed class SessionHub : IAsyncDisposable
         }
 
         if (gone.Count > 0)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>A tool permission that Claude Code never reported still waiting was most likely approved: its tool is running.</summary>
+    private void AssumePermissionsAnswered()
+    {
+        var updates = Tracker.AssumePermissionsAnswered(DateTimeOffset.Now);
+        foreach (var update in updates)
+        {
+            Log(update, "no permission_prompt, assumed approved");
+            SessionChanged?.Invoke(this, update);
+        }
+
+        if (updates.Count > 0)
         {
             Changed?.Invoke(this, EventArgs.Empty);
         }
