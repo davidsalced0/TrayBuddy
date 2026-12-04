@@ -186,7 +186,7 @@ Icons (since Phase 6) are drawn at runtime from one vector definition (`StatusIc
 ## 4. UI / UX
 
 ### 4.1 Tray icon
-- **Picture:** the state discs and animations described in §3.4.
+- **Picture:** the state discs and animations described in §3.4. That is the **Dynamic** style, the default. The **Simple** style (`trayIconStyle`, §4.5) is the plain dots and rings first used, with no spinner arc: Working and Needs you both pulse. Both follow the taskbar's colors and high contrast, and both stay still with `animateIcon` off.
 - **Hover tooltip:** aggregate summary.
 - **Left click:** opens or closes the **session window** (§4.2).
 - **Right click:** command menu (§4.3). No session list there any more.
@@ -282,14 +282,15 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 ### 4.5 Settings (JSON in `%LOCALAPPDATA%\ClaudeTray\settings.json` + the settings view)
 The model is `AppSettings` in Core. The app watches the file, so hand edits apply at once, also on an open settings page; a file that can't be parsed leaves the current settings.
 
-The settings are a view of the session window (§4.2), opened with its ⚙ or the tray menu's *Settings…* (`SettingsHost`, built with the CommunityToolkit `SettingsCard` controls). Every change saves at once. A **home** lists five sections, each opening **its own page** (drill-in, with a short slide):
+The settings are a view of the session window (§4.2), opened with its ⚙ or the tray menu's *Settings…* (`SettingsHost`, built with the CommunityToolkit `SettingsCard` controls). Every change saves at once. A **home** lists six sections, each opening **its own page** (drill-in, with a short slide):
 
 | Page | Contents |
 |---|---|
 | Session list | A **live preview** of a session row, kept in place above the settings; a toggle per detail, each with the detail's icon; under *Miscellaneous*, *Show icons on session items* |
+| Tray icon | A **preview of every icon state**, enlarged and named on the taskbar's color, drawn by the same code as the real icon and moving like it; `trayIconStyle`, `animateIcon` |
 | Clicking a session | `rowClickAction`, `markSeenOnTerminalFocus` |
 | Notifications | The notification settings and Do not disturb |
-| Sessions and tray icon | `endedRetentionSeconds`, `animateIcon`, `confirmExit` |
+| Sessions | `endedRetentionSeconds`, `confirmExit` |
 | About | Version and links to the app's files |
 
 The back arrow, Esc and Alt+← go up one level: page → home → sessions.
@@ -304,6 +305,7 @@ Keys (camelCase; booleans are `true` by default unless noted):
 - `markSeenOnTerminalFocus` (default `false`): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
 - Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30; 0–600, 0 = every finished turn), `notificationDelaySeconds` (5; 0–60; a minimum for permission and plan toasts, see §4.4), `doNotDisturbUntil` (set by the tray menu or the Notifications page)
 - `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
+- `trayIconStyle` (`dynamic` / `simple`): how the tray icon draws the states (§4.1)
 - `animateIcon`: animate the tray icon (§3.4)
 - Start with Windows (not built yet)
 - Numbers outside their range are clamped.
@@ -356,7 +358,7 @@ Example of the result:
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
 | **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Verified live (2026-12-04): closing the terminal window → `SessionEnd(other)` → Ended → removed after ~35 s; killing claude.exe → Unresponsive within 2 s → removed after exactly 2 min; Esc at a permission dialog (denial) and Esc while a tool runs → Idle within ~0.7 s via the transcript. Known gaps found: §2.4 items 6 and 7. |
 | **5. Notifications** ✅ | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (295 tests with the approved-permission fix). Verified live (2026-12-04): a toast 5 s after an unanswered permission; none when it's answered within 5 s, when its terminal is in front, or during DND (and none sent late once DND ends); Done toasts only for turns > 30 s; a toast is replaced or withdrawn when the session moves on; clicking it brings up the terminal and marks the session seen. DND was set through `settings.json`, not the tray menu. |
-| **6. Polish** (in progress) | Hook installer UI, settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows, icon set (light/dark, animation) ✅, app icon, packaging (zip or MSIX). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); the one-minute return; Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark. |
+| **6. Polish** (in progress) | Hook installer UI, settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows, icon set (light/dark, animation) ✅, app icon, packaging (zip or MSIX). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); the one-minute return; Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark. |
 
 ---
 
