@@ -86,7 +86,7 @@ public sealed class SessionTracker
         return updates;
     }
 
-    /// <summary>The user looked at a session.</summary>
+    /// <summary>The user looked at a session (clicked its row or its notification).</summary>
     public SessionUpdate? MarkSeen(string sessionId, DateTimeOffset now) =>
         _sessions.TryGetValue(sessionId, out var s) ? new SessionUpdate(s, SessionStateMachine.MarkSeen(s, now)) : null;
 
@@ -102,7 +102,10 @@ public sealed class SessionTracker
             .Where(u => u.Transition.Changed)
             .ToList();
 
-    /// <summary>The user looked at every session (e.g. opened the flyout).</summary>
+    /// <summary>
+    /// Marks every session seen. Not used by the app: opening the session window deliberately
+    /// changes no state (PLAN.md §8.3).
+    /// </summary>
     public IReadOnlyList<SessionUpdate> MarkAllSeen(DateTimeOffset now) =>
         _sessions.Values.Select(s => new SessionUpdate(s, SessionStateMachine.MarkSeen(s, now))).Where(u => u.Transition.Changed).ToList();
 
