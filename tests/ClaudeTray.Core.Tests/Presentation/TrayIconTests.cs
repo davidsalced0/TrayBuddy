@@ -25,11 +25,12 @@ public class TrayIconTests
         Assert.Equal([TrayLook.Working, TrayLook.NeedsYou], Enum.GetValues<TrayLook>().Where(l => l.IsAnimated()));
 
     [Fact]
-    public void A_cycle_turns_the_spinner_once_and_pulses_once()
+    public void A_cycle_glances_both_ways_and_pulses_once()
     {
-        Assert.Equal(0f, TrayAnimation.SpinnerDegrees(0));
-        Assert.Equal(180f, TrayAnimation.SpinnerDegrees(TrayAnimation.FrameCount / 2));
-        Assert.Equal(0f, TrayAnimation.SpinnerDegrees(TrayAnimation.FrameCount));
+        Assert.Equal(0f, TrayAnimation.Glance(0), 3);
+        Assert.Equal(1f, TrayAnimation.Glance(TrayAnimation.FrameCount / 4), 3);
+        Assert.Equal(-1f, TrayAnimation.Glance(TrayAnimation.FrameCount * 3 / 4), 3);
+        Assert.Equal(0f, TrayAnimation.Glance(TrayAnimation.FrameCount), 3);
         Assert.Equal(0f, TrayAnimation.Pulse(0), 3);
         Assert.Equal(1f, TrayAnimation.Pulse(TrayAnimation.FrameCount / 2), 3);
         Assert.Equal(TrayAnimation.Pulse(1), TrayAnimation.Pulse(TrayAnimation.FrameCount - 1), 3);
