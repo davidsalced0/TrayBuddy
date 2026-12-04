@@ -120,6 +120,13 @@ internal static class StatusIconArt
 
         switch (look)
         {
+            case TrayLook.Idle:
+                using (var eye = Rounded(new RectangleF(x - 1.2f, y - 2.4f, 2.4f, 4.8f), 1.2f))
+                {
+                    g.FillPath(brush, eye);
+                }
+
+                break;
             case TrayLook.NeedsYou:
                 g.FillEllipse(brush, x - 2.1f, y - 2.1f, 4.2f, 4.2f);
                 break;
@@ -134,7 +141,7 @@ internal static class StatusIconArt
                 g.FillEllipse(brush, x - 1.2f, y - 1.2f, 2.4f, 2.4f);
                 break;
             default:
-                // Closed: nothing going on.
+                // Closed: no sessions.
                 g.DrawLine(pen, x - 1.3f, y + 0.6f, x + 1.3f, y + 0.6f);
                 break;
         }
