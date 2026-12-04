@@ -36,6 +36,8 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public bool ShowStepTimer { get => S.ShowStepTimer; set => Set(s => s with { ShowStepTimer = value }); }
 
+    public bool ShowDetailIcons { get => S.ShowDetailIcons; set => Set(s => s with { ShowDetailIcons = value }); }
+
     /// <summary>The combo box position, in the order of <see cref="RowClickAction"/>.</summary>
     public int RowClickIndex
     {

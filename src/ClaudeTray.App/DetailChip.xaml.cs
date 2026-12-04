@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace ClaudeTray.App;
 
-/// <summary>One detail of a session row: its icon and its text. Hidden while there is no text.</summary>
+/// <summary>One detail of a session row: its icon, unless turned off, and its text. Hidden while there is no text.</summary>
 internal sealed partial class DetailChip : UserControl
 {
     public static readonly DependencyProperty TextProperty =
@@ -12,6 +12,9 @@ internal sealed partial class DetailChip : UserControl
 
     public static readonly DependencyProperty HintProperty =
         DependencyProperty.Register(nameof(Hint), typeof(string), typeof(DetailChip), new PropertyMetadata(string.Empty, OnChanged));
+
+    public static readonly DependencyProperty ShowIconProperty =
+        DependencyProperty.Register(nameof(ShowIcon), typeof(bool), typeof(DetailChip), new PropertyMetadata(true, OnChanged));
 
     private DetailKind _kind;
 
@@ -45,6 +48,12 @@ internal sealed partial class DetailChip : UserControl
         set => SetValue(TextProperty, value);
     }
 
+    public bool ShowIcon
+    {
+        get => (bool)GetValue(ShowIconProperty);
+        set => SetValue(ShowIconProperty, value);
+    }
+
     /// <summary>The hover text; when empty, the detail described in words.</summary>
     public string Hint
     {
@@ -58,6 +67,7 @@ internal sealed partial class DetailChip : UserControl
     {
         var text = Text ?? string.Empty;
         Value.Text = text;
+        IconHost.Visibility = ShowIcon ? Visibility.Visible : Visibility.Collapsed;
         Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ToolTipService.SetToolTip(this, string.IsNullOrEmpty(Hint) ? SessionPresentation.Describe(Kind, text) : Hint);
     }

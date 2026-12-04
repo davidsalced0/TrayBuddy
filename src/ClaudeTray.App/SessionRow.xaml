@@ -5,6 +5,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:ClaudeTray.App">
 
+    <UserControl.Resources>
+        <Style x:Key="DetailSeparator" TargetType="TextBlock">
+            <Setter Property="Text" Value="·" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+            <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+        </Style>
+    </UserControl.Resources>
+
     <Grid ColumnSpacing="12" RowSpacing="2">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="20" />
@@ -49,32 +58,41 @@
             TextTrimming="CharacterEllipsis"
             MaxLines="1" />
         <!-- Mode, folder, git, memory…: spans under the timers too, so its right end lines up with them. -->
-        <local:DetailsPanel Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="2">
+        <local:DetailsPanel Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="2" ShowSeparators="{x:Bind ViewModel.ShowSeparators, Mode=OneWay}">
             <!-- First: stays at the right of the first line. -->
             <StackPanel Orientation="Horizontal">
                 <!-- Memory of the whole session, live. -->
                 <local:DetailChip
+                    ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}"
                     Kind="Memory"
                     Text="{x:Bind ViewModel.Memory, Mode=OneWay}"
                     Hint="{x:Bind ViewModel.MemoryToolTip, Mode=OneWay}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <!-- Uncommitted changes of the working folder: orange while there are some. -->
                 <local:DetailChip
+                    ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}"
                     Margin="10,0,0,0"
                     Kind="GitChanges"
                     Text="{x:Bind ViewModel.GitChanges, Mode=OneWay}"
                     Foreground="{x:Bind ViewModel.GitChangesBrush, Mode=OneWay}" />
             </StackPanel>
-            <local:DetailChip Kind="PermissionMode" Text="{x:Bind ViewModel.PermissionMode, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <local:DetailChip Kind="WorkingFolder" Text="{x:Bind ViewModel.WorkingFolder, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <local:DetailChip Kind="GitBranch" Text="{x:Bind ViewModel.GitBranch, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <local:DetailChip Kind="Subagents" Text="{x:Bind ViewModel.Subagents, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <local:DetailChip Kind="BackgroundTasks" Text="{x:Bind ViewModel.BackgroundTasks, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <local:DetailChip Kind="Headless" Text="{x:Bind ViewModel.Headless, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <local:DetailChip ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}" Kind="PermissionMode" Text="{x:Bind ViewModel.PermissionMode, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <local:DetailChip ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}" Kind="WorkingFolder" Text="{x:Bind ViewModel.WorkingFolder, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <local:DetailChip ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}" Kind="GitBranch" Text="{x:Bind ViewModel.GitBranch, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <local:DetailChip ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}" Kind="Subagents" Text="{x:Bind ViewModel.Subagents, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <local:DetailChip ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}" Kind="BackgroundTasks" Text="{x:Bind ViewModel.BackgroundTasks, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <local:DetailChip ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}" Kind="Headless" Text="{x:Bind ViewModel.Headless, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <!-- Dots between the details while icons are off: one fewer than there are details. -->
+            <TextBlock Style="{StaticResource DetailSeparator}" />
+            <TextBlock Style="{StaticResource DetailSeparator}" />
+            <TextBlock Style="{StaticResource DetailSeparator}" />
+            <TextBlock Style="{StaticResource DetailSeparator}" />
+            <TextBlock Style="{StaticResource DetailSeparator}" />
         </local:DetailsPanel>
 
         <!-- Right column: how long the session has been open, and beside the status the current step. -->
         <local:DetailChip
+            ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}"
             Grid.Column="2"
             HorizontalAlignment="Right"
             Kind="SessionTimer"
@@ -82,6 +100,7 @@
             Hint="Time since this session opened"
             Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
         <local:DetailChip
+            ShowIcon="{x:Bind ViewModel.ShowIcons, Mode=OneWay}"
             Grid.Column="2"
             Grid.Row="1"
             HorizontalAlignment="Right"

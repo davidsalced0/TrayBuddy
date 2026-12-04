@@ -5,12 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- The text column takes what is left, so a long branch or path is trimmed. Both inherit the chip's Foreground. -->
-    <Grid ColumnSpacing="4" Background="Transparent">
+    <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <ContentPresenter x:Name="IconHost" VerticalAlignment="Center" />
+        <ContentPresenter x:Name="IconHost" Margin="0,0,4,0" VerticalAlignment="Center" />
         <TextBlock x:Name="Value" Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="1" />
     </Grid>
 </UserControl>

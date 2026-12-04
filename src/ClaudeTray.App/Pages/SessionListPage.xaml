@@ -36,5 +36,16 @@
         <toolkit:SettingsCard x:Name="StepTimerCard" Header="Step timer" Description="Time in the current status">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowStepTimer, Mode=TwoWay}" AutomationProperties.Name="Step timer" />
         </toolkit:SettingsCard>
+
+        <TextBlock
+            Text="MISCELLANEOUS"
+            Margin="2,14,0,2"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+            CharacterSpacing="60"
+            AutomationProperties.HeadingLevel="Level2" />
+        <toolkit:SettingsCard x:Name="DetailIconsCard" Header="Show icons on session items" Description="Beside each detail and timer">
+            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowDetailIcons, Mode=TwoWay}" AutomationProperties.Name="Show icons on session items" />
+        </toolkit:SettingsCard>
     </StackPanel>
 </UserControl>

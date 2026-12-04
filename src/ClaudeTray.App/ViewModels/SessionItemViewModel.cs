@@ -94,6 +94,13 @@ internal sealed partial class SessionItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowDot { get; private set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSeparators))]
+    public partial bool ShowIcons { get; private set; } = true;
+
+    /// <summary>Without icons, dots keep the details apart.</summary>
+    public bool ShowSeparators => !ShowIcons;
+
     public SessionItemViewModel(string sessionId) => SessionId = sessionId;
 
     public string SessionId { get; }
@@ -106,6 +113,7 @@ internal sealed partial class SessionItemViewModel : ObservableObject
     {
         _state = s;
         _showStepTimer = settings.ShowStepTimer;
+        ShowIcons = settings.ShowDetailIcons;
         Name = displayName;
         StatusLine = SessionPresentation.StatusLine(s);
         Tick(now);

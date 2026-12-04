@@ -22,6 +22,7 @@ internal sealed partial class SessionListPage : UserControl, IPinnedContent
         MemoryCard.HeaderIcon = DetailIcons.Create(DetailKind.Memory);
         BackgroundWorkCard.HeaderIcon = DetailIcons.Create(DetailKind.Subagents);
         StepTimerCard.HeaderIcon = DetailIcons.Create(DetailKind.StepTimer);
+        DetailIconsCard.HeaderIcon = new FontIcon { Glyph = "" }; // Picture
     }
 
     public SettingsViewModel ViewModel { get; }
