@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace ClaudeTray.App.ViewModels;
 
 /// <summary>
-/// The settings window's view of <see cref="SettingsService"/>: every property reads the current
+/// The settings pages' view of <see cref="SettingsService"/>: every property reads the current
 /// settings, and setting one saves at once. <see cref="Refresh"/> updates all bindings.
 /// </summary>
 internal sealed class SettingsViewModel : ObservableObject
@@ -89,6 +89,8 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public void Refresh() => OnPropertyChanged(string.Empty);
 
+    public void RefreshDoNotDisturb() => OnPropertyChanged(nameof(DoNotDisturbText));
+
     private void SetNumber(double value, Func<AppSettings, int, AppSettings> change)
     {
         if (double.IsNaN(value))
@@ -100,7 +102,7 @@ internal sealed class SettingsViewModel : ObservableObject
         Set(s => change(s, (int)Math.Round(value)));
     }
 
-    // The service raises Changed, which refreshes every binding through the window.
+    // The service raises Changed, which refreshes every binding through the settings view.
     private void Set(Func<AppSettings, AppSettings> change, [CallerMemberName] string? property = null)
     {
         _settings.Modify(change);
