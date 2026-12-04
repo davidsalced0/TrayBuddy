@@ -49,6 +49,9 @@ public sealed record AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<RowClickAction>))]
     public RowClickAction RowClickAction { get; set; } = RowClickAction.Tab;
 
+    /// <summary>The tray icon moves: a turning arc while working, a pulse while a session needs you.</summary>
+    public bool AnimateIcon { get; set; } = true;
+
     // --- Notifications (PLAN.md §4.4) ---
 
     /// <summary>Notify when a session waits for a permission, an answer or a plan approval.</summary>
