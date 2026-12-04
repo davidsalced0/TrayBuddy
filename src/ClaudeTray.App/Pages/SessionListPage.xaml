@@ -10,28 +10,30 @@
     <UserControl.Resources>
         <x:Double x:Key="SettingsCardWrapThreshold">0</x:Double>
         <x:Double x:Key="SettingsCardWrapNoIconThreshold">0</x:Double>
+        <!-- Less room around the icons, so the descriptions wrap less. -->
+        <Thickness x:Key="SettingsCardHeaderIconMargin">0,0,14,0</Thickness>
     </UserControl.Resources>
 
     <StackPanel Spacing="3">
-        <toolkit:SettingsCard Header="Permission mode" Description="When it isn't the default, such as plan mode">
+        <toolkit:SettingsCard x:Name="PermissionModeCard" Header="Permission mode" Description="When it isn't the default, such as plan mode">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowPermissionMode, Mode=TwoWay}" AutomationProperties.Name="Permission mode" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Working folder" Description="When Claude moved away from the folder it started in">
+        <toolkit:SettingsCard x:Name="WorkingFolderCard" Header="Working folder" Description="When Claude moved away from the folder it started in">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowCurrentDirectory, Mode=TwoWay}" AutomationProperties.Name="Working folder" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Git branch">
+        <toolkit:SettingsCard x:Name="GitBranchCard" Header="Git branch">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowGitBranch, Mode=TwoWay}" AutomationProperties.Name="Git branch" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Uncommitted changes">
+        <toolkit:SettingsCard x:Name="GitChangesCard" Header="Uncommitted changes">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowGitChanges, Mode=TwoWay}" AutomationProperties.Name="Uncommitted changes" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Memory" Description="Of Claude Code and what it started">
+        <toolkit:SettingsCard x:Name="MemoryCard" Header="Memory" Description="Of Claude Code and what it started">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowMemory, Mode=TwoWay}" AutomationProperties.Name="Memory" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Subagents and background tasks">
+        <toolkit:SettingsCard x:Name="BackgroundWorkCard" Header="Subagents and background tasks">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowBackgroundWork, Mode=TwoWay}" AutomationProperties.Name="Subagents and background tasks" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Step timer" Description="Time in the current status">
+        <toolkit:SettingsCard x:Name="StepTimerCard" Header="Step timer" Description="Time in the current status">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.ShowStepTimer, Mode=TwoWay}" AutomationProperties.Name="Step timer" />
         </toolkit:SettingsCard>
     </StackPanel>

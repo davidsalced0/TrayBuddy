@@ -37,29 +37,35 @@ internal sealed partial class SessionItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string StepElapsed { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool HasStepElapsed { get; private set; }
-
-    /// <summary>The quiet line under the status: mode, folder, git, memory… as plain text.</summary>
-    [ObservableProperty]
-    public partial string Details { get; private set; } = string.Empty;
+    // The details line under the status; each is empty when hidden or when there is nothing to say.
 
     [ObservableProperty]
-    public partial bool HasDetails { get; private set; }
+    public partial string PermissionMode { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WorkingFolder { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string GitBranch { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Subagents { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string BackgroundTasks { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Headless { get; private set; } = string.Empty;
 
     /// <summary>Uncommitted changes in the working folder ("5 changes", "clean"), in their own spot on the details line.</summary>
     [ObservableProperty]
     public partial string GitChanges { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool HasGitChanges { get; private set; }
 
     /// <summary>Memory of the session's claude.exe, measured every second.</summary>
     [ObservableProperty]
     public partial string Memory { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool HasMemory { get; private set; }
 
     [ObservableProperty]
     public partial string MemoryToolTip { get; private set; } = string.Empty;
@@ -102,20 +108,36 @@ internal sealed partial class SessionItemViewModel : ObservableObject
         _showStepTimer = settings.ShowStepTimer;
         Name = displayName;
         StatusLine = SessionPresentation.StatusLine(s);
-        AutomationName = $"{displayName}, {StatusLine}";
         Tick(now);
 
-        var details = string.Join(" · ", SessionPresentation.Details(s, settings, extras).Select(d => d.Text));
-        Details = details;
-        HasDetails = details.Length > 0;
+        var details = SessionPresentation.Details(s, settings, extras);
+        string Of(DetailKind kind) => details.FirstOrDefault(d => d.Kind == kind)?.Text ?? string.Empty;
+        PermissionMode = Of(DetailKind.PermissionMode);
+        WorkingFolder = Of(DetailKind.WorkingFolder);
+        GitBranch = Of(DetailKind.GitBranch);
+        Subagents = Of(DetailKind.Subagents);
+        BackgroundTasks = Of(DetailKind.BackgroundTasks);
+        Headless = Of(DetailKind.Headless);
 
         Memory = SessionPresentation.MemoryText(settings, extras);
-        HasMemory = Memory.Length > 0;
         MemoryToolTip = extras.Memory is { } usage ? $"claude.exe memory (private working set): {SessionPresentation.Memory(usage.OwnBytes)}" : string.Empty;
 
         GitChanges = SessionPresentation.GitChangesText(settings, extras);
-        HasGitChanges = GitChanges.Length > 0;
         GitChangesBrush = BrushFor(extras.GitChanges > 0 ? StatusColor.NeedsYou : StatusColor.Idle, light);
+
+        // In words, since the icons are all that name the details on screen. The timers are left out.
+        var spoken = details.Select(d => SessionPresentation.Describe(d.Kind, d.Text)).ToList();
+        if (GitChanges.Length > 0)
+        {
+            spoken.Add(SessionPresentation.Describe(DetailKind.GitChanges, GitChanges));
+        }
+
+        if (Memory.Length > 0)
+        {
+            spoken.Add(SessionPresentation.Describe(DetailKind.Memory, Memory));
+        }
+
+        AutomationName = string.Join(", ", [displayName, StatusLine, .. spoken]);
 
         Cwd = s.Cwd;
         TerminalWindow = s.TerminalWindow;
@@ -143,7 +165,6 @@ internal sealed partial class SessionItemViewModel : ObservableObject
 
         Elapsed = SessionPresentation.SessionClock(s, now);
         StepElapsed = _showStepTimer ? SessionPresentation.StepClock(s, now) : string.Empty;
-        HasStepElapsed = StepElapsed.Length > 0;
     }
 
     private static (Indicator, string, StatusColor) Describe(SessionStatus status) => status switch
