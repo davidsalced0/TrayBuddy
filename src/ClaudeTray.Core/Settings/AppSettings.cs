@@ -69,7 +69,13 @@ public sealed record AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<RowClickAction>))]
     public RowClickAction RowClickAction { get; set; } = RowClickAction.Tab;
 
-    /// <summary>The tray icon moves: a turning arc while working, a pulse while a session needs you.</summary>
+    // --- Tray icon ---
+
+    /// <summary>How the tray icon draws the states.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<TrayIconStyle>))]
+    public TrayIconStyle TrayIconStyle { get; set; } = TrayIconStyle.Dynamic;
+
+    /// <summary>The tray icon moves while a session is working or needs you (see <see cref="Settings.TrayIconStyle"/>).</summary>
     public bool AnimateIcon { get; set; } = true;
 
     // --- Notifications (PLAN.md §4.4) ---
@@ -107,6 +113,18 @@ public sealed record AppSettings
     /// <summary>True when any setting needs the git status of the working folder.</summary>
     [JsonIgnore]
     public bool NeedsGit => ShowGitBranch || ShowGitChanges;
+}
+
+/// <summary>How the tray icon draws the states.</summary>
+public enum TrayIconStyle
+{
+    /// <summary>A turning arc around the Working disc, a pulse for Needs you.</summary>
+    [JsonStringEnumMemberName("dynamic")]
+    Dynamic,
+
+    /// <summary>Plain colored dots and rings; Working and Needs you pulse.</summary>
+    [JsonStringEnumMemberName("simple")]
+    Simple,
 }
 
 /// <summary>What clicking a session (its row or its notification) does in the terminal.</summary>

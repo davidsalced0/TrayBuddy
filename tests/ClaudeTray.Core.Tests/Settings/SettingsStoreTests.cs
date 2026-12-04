@@ -74,6 +74,16 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_tray_icon_style_is_written_by_name()
+    {
+        Assert.Equal(TrayIconStyle.Dynamic, SettingsStore.Parse("{}").TrayIconStyle);
+        Assert.Equal(TrayIconStyle.Simple, SettingsStore.Parse("""{ "trayIconStyle": "simple" }""").TrayIconStyle);
+
+        var json = SettingsStore.Serialize(new AppSettings { TrayIconStyle = TrayIconStyle.Simple });
+        Assert.Contains("\"trayIconStyle\": \"simple\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void New_settings_have_their_defaults()
     {
         var s = SettingsStore.Parse("{}");
