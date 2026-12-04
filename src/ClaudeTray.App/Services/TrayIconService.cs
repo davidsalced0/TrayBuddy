@@ -1,9 +1,11 @@
 using ClaudeTray.Core.Ipc;
 using ClaudeTray.Core.Notifications;
+using ClaudeTray.Core.Presentation;
 using CommunityToolkit.Mvvm.Input;
 using H.NotifyIcon;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Win32;
 
 namespace ClaudeTray.App.Services;
 
@@ -23,16 +25,31 @@ internal sealed class TrayIconService : IDisposable
     private readonly ToggleMenuFlyoutItem _dndOff;
     private readonly DispatcherQueueTimer _dndExpiry;
     private readonly StatusIconRenderer _icons = new();
+    private readonly DispatcherQueue _ui;
+    private readonly DispatcherQueueTimer _animation;
+    private readonly DispatcherQueueTimer _redraw;
     private readonly TaskbarIcon _taskbarIcon;
     private readonly ToggleMenuFlyoutItem _showAll;
     private readonly MenuFlyoutItem _hookItem;
     private TrayLook? _currentLook;
+    private int _frame;
 
     public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, SessionActions actions, Action toggleWindow)
     {
         _hub = hub;
         _hookStatus = hookStatus;
         _settings = settings;
+        _ui = DispatcherQueue.GetForCurrentThread();
+
+        _animation = _ui.CreateTimer();
+        _animation.Interval = TrayAnimation.FrameInterval;
+        _animation.Tick += (_, _) => NextFrame();
+
+        // Windows sends several messages for one theme or scale change; redraw once they settle.
+        _redraw = _ui.CreateTimer();
+        _redraw.Interval = TimeSpan.FromMilliseconds(500);
+        _redraw.IsRepeating = false;
+        _redraw.Tick += (_, _) => RedrawIfChanged();
 
         _showAll = new ToggleMenuFlyoutItem
         {
@@ -50,7 +67,7 @@ internal sealed class TrayIconService : IDisposable
         _dnd.Items.Add(new MenuFlyoutItem { Text = "Until tomorrow", Command = new RelayCommand(() => actions.SetDoNotDisturb(DoNotDisturbChoice.UntilTomorrow)) });
 
         // Refreshes the menu and tooltip when Do not disturb runs out.
-        _dndExpiry = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _dndExpiry = _ui.CreateTimer();
         _dndExpiry.IsRepeating = false;
         _dndExpiry.Tick += (_, _) => Refresh();
 
@@ -75,10 +92,16 @@ internal sealed class TrayIconService : IDisposable
         _hub.Changed += (_, _) => Refresh();
         _settings.Changed += (_, _) => Refresh();
         _hookStatus.Changed += (_, _) => RefreshHookItem();
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
 
     public void Dispose()
     {
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // static events: they would keep us alive
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        _animation.Stop();
+        _redraw.Stop();
         _dndExpiry.Stop();
         _taskbarIcon.Dispose();
         _icons.Dispose();
@@ -88,12 +111,15 @@ internal sealed class TrayIconService : IDisposable
     {
         var aggregate = _hub.Tracker.Aggregate();
 
-        var look = StatusIconRenderer.LookFor(aggregate.Top);
+        var look = TrayLooks.For(aggregate.Top);
         if (look != _currentLook)
         {
-            _taskbarIcon.Icon = _icons.Get(look);
             _currentLook = look;
+            _frame = 0;
+            ShowIcon();
         }
+
+        UpdateAnimation();
 
         var now = DateTimeOffset.Now;
         var paused = DoNotDisturb.Describe(_settings.Current, now);
@@ -108,6 +134,52 @@ internal sealed class TrayIconService : IDisposable
         {
             _dndExpiry.Interval = until - now + TimeSpan.FromSeconds(1);
             _dndExpiry.Start();
+        }
+    }
+
+    private void ShowIcon() => _taskbarIcon.Icon = _icons.Get(_currentLook ?? TrayLook.NoSessions, _frame);
+
+    /// <summary>The timer only runs while there is something to move, so the app is otherwise idle.</summary>
+    private void UpdateAnimation()
+    {
+        if (_settings.Current.AnimateIcon && _currentLook is { } look && look.IsAnimated())
+        {
+            if (!_animation.IsRunning)
+            {
+                _animation.Start();
+            }
+        }
+        else if (_animation.IsRunning || _frame != 0)
+        {
+            _animation.Stop();
+            _frame = 0;
+            ShowIcon();
+        }
+    }
+
+    private void NextFrame()
+    {
+        _frame = (_frame + 1) % TrayAnimation.FrameCount;
+        ShowIcon();
+    }
+
+    // Raised on a SystemEvents thread.
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) => QueueRedraw();
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => QueueRedraw();
+
+    private void QueueRedraw() => _ui.TryEnqueue(() =>
+    {
+        _redraw.Stop();
+        _redraw.Start();
+    });
+
+    private void RedrawIfChanged()
+    {
+        if (_icons.UpdateEnvironment() is { } old)
+        {
+            ShowIcon();
+            old.Dispose();
         }
     }
 
