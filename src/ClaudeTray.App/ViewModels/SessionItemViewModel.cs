@@ -105,7 +105,7 @@ internal sealed partial class SessionItemViewModel : ObservableObject
         AutomationName = $"{displayName}, {StatusLine}";
         Tick(now);
 
-        var details = string.Join(" · ", SessionPresentation.Details(s, settings, extras));
+        var details = string.Join(" · ", SessionPresentation.Details(s, settings, extras).Select(d => d.Text));
         Details = details;
         HasDetails = details.Length > 0;
 
