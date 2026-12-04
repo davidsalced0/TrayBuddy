@@ -25,12 +25,21 @@ internal sealed class SessionActions
     /// <summary>The session window should open.</summary>
     public event EventHandler? ShowRequested;
 
+    /// <summary>The settings window should open.</summary>
+    public event EventHandler? SettingsRequested;
+
     /// <summary>The user chose Exit.</summary>
     public event EventHandler? ExitRequested;
 
     public void RequestClose() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     public void RequestExit() => ExitRequested?.Invoke(this, EventArgs.Empty);
+
+    public void OpenSettings()
+    {
+        RequestClose();
+        SettingsRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Click on a row: by default select the session's tab and bring its terminal to the front
@@ -93,9 +102,7 @@ internal sealed class SessionActions
     /// <summary>Mutes notifications for a while, or unmutes them.</summary>
     public void SetDoNotDisturb(DoNotDisturbChoice choice)
     {
-        // The file may have been edited by hand since it was last read: don't write over that.
-        _settings.Reload();
-        _settings.Update(_settings.Current with { DoNotDisturbUntil = DoNotDisturb.Until(choice, DateTimeOffset.Now) });
+        _settings.Modify(s => s with { DoNotDisturbUntil = DoNotDisturb.Until(choice, DateTimeOffset.Now) });
     }
 
     public static void OpenFolder(string? path)
@@ -112,6 +119,19 @@ internal sealed class SessionActions
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             AppLog.Error("Cannot open folder", ex);
+        }
+    }
+
+    /// <summary>Opens a file with whatever the user opens such files with.</summary>
+    public static void OpenFile(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            AppLog.Error($"Cannot open {Path.GetFileName(path)}", ex);
         }
     }
 

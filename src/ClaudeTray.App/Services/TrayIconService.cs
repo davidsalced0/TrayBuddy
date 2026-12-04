@@ -75,6 +75,7 @@ internal sealed class TrayIconService : IDisposable
         menu.Items.Add(_showAll);
         menu.Items.Add(_dnd);
         menu.Items.Add(_hookItem);
+        menu.Items.Add(new MenuFlyoutItem { Text = "Settings…", Command = new RelayCommand(actions.OpenSettings) });
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(new MenuFlyoutItem { Text = "Exit", Command = new RelayCommand(actions.RequestExit) });
 

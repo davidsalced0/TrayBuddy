@@ -227,29 +227,38 @@
                         Visibility="{x:Bind ViewModel.HasHiddenText, Mode=OneWay}"
                         Click="OnHiddenClick" />
                 </StackPanel>
-                <Button
-                    HorizontalAlignment="Right"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Click="OnExitClick"
-                    ToolTipService.ToolTip="Exit Claude Tray"
-                    AutomationProperties.Name="Exit Claude Tray">
-                    <FontIcon Glyph="&#xE7E8;" FontSize="14" />
-                    <!-- Shown by OnExitClick unless the "confirm exit" setting is off. -->
-                    <FlyoutBase.AttachedFlyout>
-                        <Flyout Placement="TopEdgeAlignedRight">
-                            <StackPanel Spacing="12" MaxWidth="260">
-                                <TextBlock Text="Exit Claude Tray?" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock
-                                    Text="Your Claude Code sessions keep running, but their status won't show until you start Claude Tray again."
-                                    TextWrapping="Wrap"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <Button Content="Exit" Style="{StaticResource AccentButtonStyle}" Click="OnConfirmExit" />
-                            </StackPanel>
-                        </Flyout>
-                    </FlyoutBase.AttachedFlyout>
-                </Button>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnSettingsClick"
+                        ToolTipService.ToolTip="Settings"
+                        AutomationProperties.Name="Settings">
+                        <FontIcon Glyph="&#xE713;" FontSize="14" />
+                    </Button>
+                    <Button
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnExitClick"
+                        ToolTipService.ToolTip="Exit Claude Tray"
+                        AutomationProperties.Name="Exit Claude Tray">
+                        <FontIcon Glyph="&#xE7E8;" FontSize="14" />
+                        <!-- Shown by OnExitClick unless the "confirm exit" setting is off. -->
+                        <FlyoutBase.AttachedFlyout>
+                            <Flyout Placement="TopEdgeAlignedRight">
+                                <StackPanel Spacing="12" MaxWidth="260">
+                                    <TextBlock Text="Exit Claude Tray?" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock
+                                        Text="Your Claude Code sessions keep running, but their status won't show until you start Claude Tray again."
+                                        TextWrapping="Wrap"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Button Content="Exit" Style="{StaticResource AccentButtonStyle}" Click="OnConfirmExit" />
+                                </StackPanel>
+                            </Flyout>
+                        </FlyoutBase.AttachedFlyout>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

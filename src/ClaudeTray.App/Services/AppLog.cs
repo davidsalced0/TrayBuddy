@@ -8,7 +8,7 @@ internal static class AppLog
 {
     private const long MaxBytes = 256 * 1024;
     private static readonly Lock Gate = new();
-    private static readonly string FilePath = Path.Combine(AppPaths.DataDirectory, "app.log");
+    public static string FilePath { get; } = Path.Combine(AppPaths.DataDirectory, "app.log");
 
     public static void Info(string message) => Write("INFO", message);
 

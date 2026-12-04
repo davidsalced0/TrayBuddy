@@ -1,0 +1,109 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using ClaudeTray.App.Services;
+using ClaudeTray.Core.Notifications;
+using ClaudeTray.Core.Settings;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace ClaudeTray.App.ViewModels;
+
+/// <summary>
+/// The settings window's view of <see cref="SettingsService"/>: every property reads the current
+/// settings, and setting one saves at once. <see cref="Refresh"/> updates all bindings.
+/// </summary>
+internal sealed class SettingsViewModel : ObservableObject
+{
+    private readonly SettingsService _settings;
+
+    public SettingsViewModel(SettingsService settings) => _settings = settings;
+
+    private AppSettings S => _settings.Current;
+
+    public bool ShowPermissionMode { get => S.ShowPermissionMode; set => Set(s => s with { ShowPermissionMode = value }); }
+
+    public bool ShowCurrentDirectory { get => S.ShowCurrentDirectory; set => Set(s => s with { ShowCurrentDirectory = value }); }
+
+    public bool ShowGitBranch { get => S.ShowGitBranch; set => Set(s => s with { ShowGitBranch = value }); }
+
+    public bool ShowGitChanges { get => S.ShowGitChanges; set => Set(s => s with { ShowGitChanges = value }); }
+
+    public bool ShowMemory { get => S.ShowMemory; set => Set(s => s with { ShowMemory = value }); }
+
+    public bool ShowBackgroundWork { get => S.ShowBackgroundWork; set => Set(s => s with { ShowBackgroundWork = value }); }
+
+    public bool ShowStepTimer { get => S.ShowStepTimer; set => Set(s => s with { ShowStepTimer = value }); }
+
+    /// <summary>The combo box position, in the order of <see cref="RowClickAction"/>.</summary>
+    public int RowClickIndex
+    {
+        get => (int)S.RowClickAction;
+        set
+        {
+            if (value >= 0) // -1 while the box is being set up
+            {
+                Set(s => s with { RowClickAction = (RowClickAction)value });
+            }
+        }
+    }
+
+    public bool MarkSeenOnTerminalFocus { get => S.MarkSeenOnTerminalFocus; set => Set(s => s with { MarkSeenOnTerminalFocus = value }); }
+
+    public bool NotifyNeedsYou { get => S.NotifyNeedsYou; set => Set(s => s with { NotifyNeedsYou = value }); }
+
+    public bool NotifyErrors { get => S.NotifyErrors; set => Set(s => s with { NotifyErrors = value }); }
+
+    public bool NotifyDone { get => S.NotifyDone; set => Set(s => s with { NotifyDone = value }); }
+
+    public double DoneNotificationMinSeconds
+    {
+        get => S.DoneNotificationMinSeconds;
+        set => SetNumber(value, (s, n) => s with { DoneNotificationMinSeconds = n });
+    }
+
+    public double NotificationDelaySeconds
+    {
+        get => S.NotificationDelaySeconds;
+        set => SetNumber(value, (s, n) => s with { NotificationDelaySeconds = n });
+    }
+
+    public double EndedRetentionSeconds
+    {
+        get => S.EndedRetentionSeconds;
+        set => SetNumber(value, (s, n) => s with { EndedRetentionSeconds = n });
+    }
+
+    public static double MaxDoneNotificationMinSeconds => AppSettings.MaxDoneNotificationMinSeconds;
+
+    public static double MaxNotificationDelaySeconds => AppSettings.MaxNotificationDelaySeconds;
+
+    public static double MaxEndedRetentionSeconds => AppSettings.MaxEndedRetentionSeconds;
+
+    public string DoNotDisturbText => DoNotDisturb.Describe(S, DateTimeOffset.Now) ?? "Off";
+
+    public bool AnimateIcon { get => S.AnimateIcon; set => Set(s => s with { AnimateIcon = value }); }
+
+    public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s with { ConfirmExit = value }); }
+
+    public static string Version =>
+        typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
+
+    public void Refresh() => OnPropertyChanged(string.Empty);
+
+    private void SetNumber(double value, Func<AppSettings, int, AppSettings> change)
+    {
+        if (double.IsNaN(value))
+        {
+            Refresh(); // the box was cleared: show the value again
+            return;
+        }
+
+        Set(s => change(s, (int)Math.Round(value)));
+    }
+
+    // The service raises Changed, which refreshes every binding through the window.
+    private void Set(Func<AppSettings, AppSettings> change, [CallerMemberName] string? property = null)
+    {
+        _settings.Modify(change);
+        OnPropertyChanged(property);
+    }
+}

@@ -105,7 +105,6 @@ internal sealed class SessionWindow : Window
         _anchor = new PointInt32(cursor.X, cursor.Y);
 
         _hook.Refresh();
-        _settings.Reload();
         SampleMemory();
         _extraHeightPx = 0;
         _panel.RequestedTheme = SystemTheme.Current;

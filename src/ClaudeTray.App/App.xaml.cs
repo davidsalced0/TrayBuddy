@@ -23,6 +23,7 @@ public partial class App : Application
     private HookStatusService? _hook;
     private SettingsService? _settings;
     private SessionWindow? _window;
+    private SettingsWindow? _settingsWindow;
     private TrayIconService? _tray;
     private TranscriptWatcher? _transcripts;
     private ToastService? _toasts;
@@ -57,9 +58,12 @@ public partial class App : Application
 
         _hub = new SessionHub(ui);
         _hook = new HookStatusService();
-        _settings = new SettingsService();
+        _settings = new SettingsService(ui);
+        ApplyRetention();
+        _settings.Changed += (_, _) => ApplyRetention();
         var actions = new SessionActions(_hub, _hook, _settings);
         actions.ExitRequested += (_, _) => ExitApp();
+        actions.SettingsRequested += (_, _) => ShowSettings(actions);
 
         _window = new SessionWindow(_hub, _hook, actions, _settings);
         actions.ShowRequested += (_, _) => _window.Show();
@@ -84,6 +88,19 @@ public partial class App : Application
         {
             _ = actions.ActivateFromNotificationAsync(launchedFor);
         }
+    }
+
+    private void ApplyRetention() => _hub!.Tracker.EndedRetention = TimeSpan.FromSeconds(_settings!.Current.EndedRetentionSeconds);
+
+    private void ShowSettings(SessionActions actions)
+    {
+        if (_settingsWindow is null)
+        {
+            _settingsWindow = new SettingsWindow(actions, _settings!);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        }
+
+        _settingsWindow.BringToFront();
     }
 
     private void ListenForShowRequests(DispatcherQueue ui)
@@ -115,7 +132,9 @@ public partial class App : Application
         _toasts?.Dispose();
         _focusWatcher?.Dispose();
         _tray?.Dispose();
+        _settingsWindow?.Close();
         _window?.Close();
+        _settings?.Dispose();
         if (_hub is not null)
         {
             await _hub.DisposeAsync();
