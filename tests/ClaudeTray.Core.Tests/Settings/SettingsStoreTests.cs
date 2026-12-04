@@ -74,6 +74,58 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_tray_icon_style_is_written_by_name()
+    {
+        Assert.Equal(TrayIconStyle.Dynamic, SettingsStore.Parse("{}").TrayIconStyle);
+        Assert.Equal(TrayIconStyle.Simple, SettingsStore.Parse("""{ "trayIconStyle": "simple" }""").TrayIconStyle);
+
+        var json = SettingsStore.Serialize(new AppSettings { TrayIconStyle = TrayIconStyle.Simple });
+        Assert.Contains("\"trayIconStyle\": \"simple\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void New_settings_have_their_defaults()
+    {
+        var s = SettingsStore.Parse("{}");
+
+        Assert.True(s.AnimateIcon);
+        Assert.Equal(30, s.EndedRetentionSeconds);
+        Assert.Equal(30, s.DoneNotificationMinSeconds);
+        Assert.Equal(5, s.NotificationDelaySeconds);
+    }
+
+    [Theory]
+    [InlineData(-5, 0, 0, 0)]
+    [InlineData(100000, 60, 600, 600)]
+    [InlineData(45, 45, 45, 45)]
+    public void Numbers_are_kept_within_their_ranges(int written, int delay, int done, int retention)
+    {
+        var s = SettingsStore.Parse($$"""{ "notificationDelaySeconds": {{written}}, "doneNotificationMinSeconds": {{written}}, "endedRetentionSeconds": {{written}} }""");
+
+        Assert.Equal((delay, done, retention), (s.NotificationDelaySeconds, s.DoneNotificationMinSeconds, s.EndedRetentionSeconds));
+        Assert.Equal(delay, (new AppSettings() with { NotificationDelaySeconds = written }).NotificationDelaySeconds);
+    }
+
+    [Fact]
+    public void A_live_reload_rejects_a_file_it_cannot_parse()
+    {
+        var path = Path.Combine(_dir, "settings.json");
+        Assert.True(SettingsStore.TryLoad(path, out var missing));
+        Assert.Equal(new AppSettings(), missing);
+
+        Directory.CreateDirectory(_dir);
+        foreach (var broken in new[] { "", "{ \"showMemory\": fal", "null" })
+        {
+            File.WriteAllText(path, broken);
+            Assert.False(SettingsStore.TryLoad(path, out _));
+        }
+
+        File.WriteAllText(path, "{ \"showMemory\": false }");
+        Assert.True(SettingsStore.TryLoad(path, out var read));
+        Assert.False(read.ShowMemory);
+    }
+
+    [Fact]
     public void Loading_a_missing_file_gives_the_defaults() =>
         Assert.Equal(new AppSettings(), SettingsStore.Load(Path.Combine(_dir, "nope.json")));
 

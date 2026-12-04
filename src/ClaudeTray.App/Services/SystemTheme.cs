@@ -12,12 +12,14 @@ internal static class SystemTheme
 {
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
-    public static ElementTheme Current
+    public static bool IsLight
     {
         get
         {
             using var key = Registry.CurrentUser.OpenSubKey(PersonalizeKey);
-            return key?.GetValue("SystemUsesLightTheme") is 1 ? ElementTheme.Light : ElementTheme.Dark;
+            return key?.GetValue("SystemUsesLightTheme") is 1;
         }
     }
+
+    public static ElementTheme Current => IsLight ? ElementTheme.Light : ElementTheme.Dark;
 }

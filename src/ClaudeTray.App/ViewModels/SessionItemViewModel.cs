@@ -17,12 +17,8 @@ internal sealed partial class SessionItemViewModel : ObservableObject
         Dot,
     }
 
-    // Same colors as the tray icon (StatusIconRenderer).
-    private static readonly SolidColorBrush Blue = Brush(59, 130, 246);
-    private static readonly SolidColorBrush Orange = Brush(245, 158, 11);
-    private static readonly SolidColorBrush Green = Brush(34, 197, 94);
-    private static readonly SolidColorBrush Red = Brush(239, 68, 68);
-    private static readonly SolidColorBrush Gray = Brush(140, 140, 140);
+    // The tray icon's colors (StatusPalette), one brush per color and background.
+    private static readonly Dictionary<(StatusColor, bool), SolidColorBrush> Brushes = [];
 
     private SessionState? _state;
     private bool _showStepTimer = true;
@@ -41,35 +37,41 @@ internal sealed partial class SessionItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string StepElapsed { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool HasStepElapsed { get; private set; }
-
-    /// <summary>The quiet line under the status: mode, folder, git, memory… as plain text.</summary>
-    [ObservableProperty]
-    public partial string Details { get; private set; } = string.Empty;
+    // The details line under the status; each is empty when hidden or when there is nothing to say.
 
     [ObservableProperty]
-    public partial bool HasDetails { get; private set; }
+    public partial string PermissionMode { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WorkingFolder { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string GitBranch { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Subagents { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string BackgroundTasks { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Headless { get; private set; } = string.Empty;
 
     /// <summary>Uncommitted changes in the working folder ("5 changes", "clean"), in their own spot on the details line.</summary>
     [ObservableProperty]
     public partial string GitChanges { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool HasGitChanges { get; private set; }
 
     /// <summary>Memory of the session's claude.exe, measured every second.</summary>
     [ObservableProperty]
     public partial string Memory { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool HasMemory { get; private set; }
 
     [ObservableProperty]
     public partial string MemoryToolTip { get; private set; } = string.Empty;
 
     [ObservableProperty]
-    public partial Brush GitChangesBrush { get; private set; } = Gray;
+    public partial Brush GitChangesBrush { get; private set; } = BrushFor(StatusColor.Idle, light: false);
 
     [ObservableProperty]
     public partial string ToolTip { get; private set; } = string.Empty;
@@ -81,7 +83,7 @@ internal sealed partial class SessionItemViewModel : ObservableObject
     public partial string Glyph { get; private set; } = string.Empty;
 
     [ObservableProperty]
-    public partial Brush IndicatorBrush { get; private set; } = Gray;
+    public partial Brush IndicatorBrush { get; private set; } = BrushFor(StatusColor.Idle, light: false);
 
     [ObservableProperty]
     public partial bool ShowSpinner { get; private set; }
@@ -92,6 +94,13 @@ internal sealed partial class SessionItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowDot { get; private set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSeparators))]
+    public partial bool ShowIcons { get; private set; } = true;
+
+    /// <summary>Without icons, dots keep the details apart.</summary>
+    public bool ShowSeparators => !ShowIcons;
+
     public SessionItemViewModel(string sessionId) => SessionId = sessionId;
 
     public string SessionId { get; }
@@ -100,26 +109,43 @@ internal sealed partial class SessionItemViewModel : ObservableObject
 
     public long? TerminalWindow { get; private set; }
 
-    public void Update(SessionState s, string displayName, DateTimeOffset now, AppSettings settings, SessionPresentation.SessionExtras extras)
+    public void Update(SessionState s, string displayName, DateTimeOffset now, AppSettings settings, SessionPresentation.SessionExtras extras, bool light)
     {
         _state = s;
         _showStepTimer = settings.ShowStepTimer;
+        ShowIcons = settings.ShowDetailIcons;
         Name = displayName;
         StatusLine = SessionPresentation.StatusLine(s);
-        AutomationName = $"{displayName}, {StatusLine}";
         Tick(now);
 
-        var details = string.Join(" · ", SessionPresentation.Details(s, settings, extras));
-        Details = details;
-        HasDetails = details.Length > 0;
+        var details = SessionPresentation.Details(s, settings, extras);
+        string Of(DetailKind kind) => details.FirstOrDefault(d => d.Kind == kind)?.Text ?? string.Empty;
+        PermissionMode = Of(DetailKind.PermissionMode);
+        WorkingFolder = Of(DetailKind.WorkingFolder);
+        GitBranch = Of(DetailKind.GitBranch);
+        Subagents = Of(DetailKind.Subagents);
+        BackgroundTasks = Of(DetailKind.BackgroundTasks);
+        Headless = Of(DetailKind.Headless);
 
         Memory = SessionPresentation.MemoryText(settings, extras);
-        HasMemory = Memory.Length > 0;
         MemoryToolTip = extras.Memory is { } usage ? $"claude.exe memory (private working set): {SessionPresentation.Memory(usage.OwnBytes)}" : string.Empty;
 
         GitChanges = SessionPresentation.GitChangesText(settings, extras);
-        HasGitChanges = GitChanges.Length > 0;
-        GitChangesBrush = extras.GitChanges > 0 ? Orange : Gray;
+        GitChangesBrush = BrushFor(extras.GitChanges > 0 ? StatusColor.NeedsYou : StatusColor.Idle, light);
+
+        // In words, since the icons are all that name the details on screen. The timers are left out.
+        var spoken = details.Select(d => SessionPresentation.Describe(d.Kind, d.Text)).ToList();
+        if (GitChanges.Length > 0)
+        {
+            spoken.Add(SessionPresentation.Describe(DetailKind.GitChanges, GitChanges));
+        }
+
+        if (Memory.Length > 0)
+        {
+            spoken.Add(SessionPresentation.Describe(DetailKind.Memory, Memory));
+        }
+
+        AutomationName = string.Join(", ", [displayName, StatusLine, .. spoken]);
 
         Cwd = s.Cwd;
         TerminalWindow = s.TerminalWindow;
@@ -129,9 +155,9 @@ internal sealed partial class SessionItemViewModel : ObservableObject
         ToolTip = $"{where}\nSession {s.SessionId}\n"
             + (s.TerminalWindow is { } w ? $"Windows Terminal window 0x{w:X}" : "No terminal window");
 
-        var (indicator, glyph, brush) = Describe(s.Status);
+        var (indicator, glyph, color) = Describe(s.Status);
         Glyph = glyph;
-        IndicatorBrush = brush;
+        IndicatorBrush = BrushFor(color, light);
         ShowSpinner = indicator == Indicator.Spinner;
         ShowGlyph = indicator == Indicator.Glyph;
         ShowDot = indicator == Indicator.Dot;
@@ -147,20 +173,29 @@ internal sealed partial class SessionItemViewModel : ObservableObject
 
         Elapsed = SessionPresentation.SessionClock(s, now);
         StepElapsed = _showStepTimer ? SessionPresentation.StepClock(s, now) : string.Empty;
-        HasStepElapsed = StepElapsed.Length > 0;
     }
 
-    private static (Indicator, string, SolidColorBrush) Describe(SessionStatus status) => status switch
+    private static (Indicator, string, StatusColor) Describe(SessionStatus status) => status switch
     {
         SessionStatus.Thinking or SessionStatus.RunningTool or SessionStatus.WaitingOnSubagents or SessionStatus.Compacting
-            => (Indicator.Spinner, string.Empty, Blue),
+            => (Indicator.Spinner, string.Empty, StatusColor.Working),
         SessionStatus.NeedsPermission or SessionStatus.NeedsAnswer or SessionStatus.PlanReady
-            => (Indicator.Glyph, "", Orange),      // Warning
-        SessionStatus.Error => (Indicator.Glyph, "", Red),            // Cancel
-        SessionStatus.Done => (Indicator.Glyph, "", Green),           // CheckMark
-        SessionStatus.Unresponsive => (Indicator.Dot, string.Empty, Red),
-        _ => (Indicator.Dot, string.Empty, Gray),
+            => (Indicator.Glyph, "", StatusColor.NeedsYou),      // Warning
+        SessionStatus.Error => (Indicator.Glyph, "", StatusColor.Error),            // Cancel
+        SessionStatus.Done => (Indicator.Glyph, "", StatusColor.Done),           // CheckMark
+        SessionStatus.Unresponsive => (Indicator.Dot, string.Empty, StatusColor.Error),
+        _ => (Indicator.Dot, string.Empty, StatusColor.Idle),
     };
 
-    private static SolidColorBrush Brush(byte r, byte g, byte b) => new(ColorHelper.FromArgb(255, r, g, b));
+    private static SolidColorBrush BrushFor(StatusColor color, bool light)
+    {
+        if (!Brushes.TryGetValue((color, light), out var brush))
+        {
+            var rgb = StatusPalette.Get(color, light);
+            brush = new SolidColorBrush(ColorHelper.FromArgb(255, rgb.R, rgb.G, rgb.B));
+            Brushes[(color, light)] = brush;
+        }
+
+        return brush;
+    }
 }

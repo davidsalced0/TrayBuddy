@@ -57,12 +57,15 @@ public partial class App : Application
 
         _hub = new SessionHub(ui);
         _hook = new HookStatusService();
-        _settings = new SettingsService();
+        _settings = new SettingsService(ui);
+        ApplyRetention();
+        _settings.Changed += (_, _) => ApplyRetention();
         var actions = new SessionActions(_hub, _hook, _settings);
         actions.ExitRequested += (_, _) => ExitApp();
 
         _window = new SessionWindow(_hub, _hook, actions, _settings);
-        actions.ShowRequested += (_, _) => _window.Show();
+        actions.ShowRequested += (_, _) => _window.ShowSessions();
+        actions.SettingsRequested += (_, _) => _window.ShowSettings();
         _tray = new TrayIconService(_hub, _hook, _settings, actions, _window.Toggle);
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
@@ -86,6 +89,8 @@ public partial class App : Application
         }
     }
 
+    private void ApplyRetention() => _hub!.Tracker.EndedRetention = TimeSpan.FromSeconds(_settings!.Current.EndedRetentionSeconds);
+
     private void ListenForShowRequests(DispatcherQueue ui)
     {
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
@@ -100,7 +105,7 @@ public partial class App : Application
             {
                 ui.TryEnqueue(() =>
                 {
-                    _window?.Show();
+                    _window?.ShowSessions();
                 });
             }
         });
@@ -116,6 +121,7 @@ public partial class App : Application
         _focusWatcher?.Dispose();
         _tray?.Dispose();
         _window?.Close();
+        _settings?.Dispose();
         if (_hub is not null)
         {
             await _hub.DisposeAsync();

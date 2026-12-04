@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ClaudeTray.App.Pages.SettingsHomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:pages="using:ClaudeTray.App.Pages">
+
+    <StackPanel Spacing="3">
+        <pages:NavigationCard Header="Session list" Description="What each session shows" Opened="OnSessionList">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE8FD;" />
+            </toolkit:SettingsCard.HeaderIcon>
+        </pages:NavigationCard>
+        <pages:NavigationCard Header="Tray icon" Description="Icon style and animation" Opened="OnTrayIcon">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xECCB;" />
+            </toolkit:SettingsCard.HeaderIcon>
+        </pages:NavigationCard>
+        <pages:NavigationCard Header="Clicking a session" Description="Terminal focus and marking sessions seen" Opened="OnClicking">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE8A7;" />
+            </toolkit:SettingsCard.HeaderIcon>
+        </pages:NavigationCard>
+        <pages:NavigationCard Header="Notifications" Description="Needs you, errors, long turns, do not disturb" Opened="OnNotifications">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xEA8F;" />
+            </toolkit:SettingsCard.HeaderIcon>
+        </pages:NavigationCard>
+        <pages:NavigationCard Header="Sessions" Description="Ended sessions and exiting" Opened="OnGeneral">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE713;" />
+            </toolkit:SettingsCard.HeaderIcon>
+        </pages:NavigationCard>
+        <pages:NavigationCard Header="About" Description="Version and files" Opened="OnAbout">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE946;" />
+            </toolkit:SettingsCard.HeaderIcon>
+        </pages:NavigationCard>
+    </StackPanel>
+</UserControl>

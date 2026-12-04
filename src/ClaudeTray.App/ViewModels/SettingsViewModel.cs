@@ -1,0 +1,134 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using ClaudeTray.App.Services;
+using ClaudeTray.Core.Notifications;
+using ClaudeTray.Core.Settings;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace ClaudeTray.App.ViewModels;
+
+/// <summary>
+/// The settings pages' view of <see cref="SettingsService"/>: every property reads the current
+/// settings, and setting one saves at once. <see cref="Refresh"/> updates all bindings.
+/// </summary>
+internal sealed class SettingsViewModel : ObservableObject
+{
+    private readonly SettingsService _settings;
+
+    public SettingsViewModel(SettingsService settings) => _settings = settings;
+
+    private AppSettings S => _settings.Current;
+
+    /// <summary>The settings as they are now, for the session list's preview.</summary>
+    public AppSettings Current => S;
+
+    public bool ShowPermissionMode { get => S.ShowPermissionMode; set => Set(s => s with { ShowPermissionMode = value }); }
+
+    public bool ShowCurrentDirectory { get => S.ShowCurrentDirectory; set => Set(s => s with { ShowCurrentDirectory = value }); }
+
+    public bool ShowGitBranch { get => S.ShowGitBranch; set => Set(s => s with { ShowGitBranch = value }); }
+
+    public bool ShowGitChanges { get => S.ShowGitChanges; set => Set(s => s with { ShowGitChanges = value }); }
+
+    public bool ShowMemory { get => S.ShowMemory; set => Set(s => s with { ShowMemory = value }); }
+
+    public bool ShowBackgroundWork { get => S.ShowBackgroundWork; set => Set(s => s with { ShowBackgroundWork = value }); }
+
+    public bool ShowStepTimer { get => S.ShowStepTimer; set => Set(s => s with { ShowStepTimer = value }); }
+
+    public bool ShowDetailIcons { get => S.ShowDetailIcons; set => Set(s => s with { ShowDetailIcons = value }); }
+
+    /// <summary>The combo box position, in the order of <see cref="RowClickAction"/>.</summary>
+    public int RowClickIndex
+    {
+        get => (int)S.RowClickAction;
+        set
+        {
+            if (value >= 0) // -1 while the box is being set up
+            {
+                Set(s => s with { RowClickAction = (RowClickAction)value });
+            }
+        }
+    }
+
+    public bool MarkSeenOnTerminalFocus { get => S.MarkSeenOnTerminalFocus; set => Set(s => s with { MarkSeenOnTerminalFocus = value }); }
+
+    public bool NotifyNeedsYou { get => S.NotifyNeedsYou; set => Set(s => s with { NotifyNeedsYou = value }); }
+
+    public bool NotifyErrors { get => S.NotifyErrors; set => Set(s => s with { NotifyErrors = value }); }
+
+    public bool NotifyDone { get => S.NotifyDone; set => Set(s => s with { NotifyDone = value }); }
+
+    public double DoneNotificationMinSeconds
+    {
+        get => S.DoneNotificationMinSeconds;
+        set => SetNumber(value, (s, n) => s with { DoneNotificationMinSeconds = n });
+    }
+
+    public double NotificationDelaySeconds
+    {
+        get => S.NotificationDelaySeconds;
+        set => SetNumber(value, (s, n) => s with { NotificationDelaySeconds = n });
+    }
+
+    public double EndedRetentionSeconds
+    {
+        get => S.EndedRetentionSeconds;
+        set => SetNumber(value, (s, n) => s with { EndedRetentionSeconds = n });
+    }
+
+    public static double MaxDoneNotificationMinSeconds => AppSettings.MaxDoneNotificationMinSeconds;
+
+    public static double MaxNotificationDelaySeconds => AppSettings.MaxNotificationDelaySeconds;
+
+    public static double MaxEndedRetentionSeconds => AppSettings.MaxEndedRetentionSeconds;
+
+    public string DoNotDisturbText => DoNotDisturb.Describe(S, DateTimeOffset.Now) ?? "Off";
+
+    /// <summary>The combo box position, in the order of <see cref="TrayIconStyle"/>.</summary>
+    public int TrayIconStyleIndex
+    {
+        get => (int)S.TrayIconStyle;
+        set
+        {
+            if (value >= 0) // -1 while the box is being set up
+            {
+                Set(s => s with { TrayIconStyle = (TrayIconStyle)value });
+                OnPropertyChanged(nameof(AnimateIconDescription));
+            }
+        }
+    }
+
+    public bool AnimateIcon { get => S.AnimateIcon; set => Set(s => s with { AnimateIcon = value }); }
+
+    public string AnimateIconDescription => S.TrayIconStyle == TrayIconStyle.Simple
+        ? "A pulse while a session is working or needs you"
+        : "A turning arc while working, a pulse while a session needs you";
+
+    public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s with { ConfirmExit = value }); }
+
+    public static string Version =>
+        typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
+
+    public void Refresh() => OnPropertyChanged(string.Empty);
+
+    public void RefreshDoNotDisturb() => OnPropertyChanged(nameof(DoNotDisturbText));
+
+    private void SetNumber(double value, Func<AppSettings, int, AppSettings> change)
+    {
+        if (double.IsNaN(value))
+        {
+            Refresh(); // the box was cleared: show the value again
+            return;
+        }
+
+        Set(s => change(s, (int)Math.Round(value)));
+    }
+
+    // The service raises Changed, which refreshes every binding through the settings view.
+    private void Set(Func<AppSettings, AppSettings> change, [CallerMemberName] string? property = null)
+    {
+        _settings.Modify(change);
+        OnPropertyChanged(property);
+    }
+}

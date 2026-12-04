@@ -26,6 +26,34 @@ public static class SettingsStore
     public static string Serialize(AppSettings settings) =>
         JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings);
 
+    /// <summary>
+    /// Reads the file for a live reload. A missing file gives the defaults; one that can't be read or
+    /// parsed (half written, or a typo while editing by hand) gives false, so the current settings stay.
+    /// </summary>
+    public static bool TryLoad(string path, out AppSettings settings)
+    {
+        settings = new AppSettings();
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return true;
+            }
+
+            if (JsonSerializer.Deserialize(File.ReadAllText(path), AppSettingsJsonContext.Default.AppSettings) is not { } read)
+            {
+                return false;
+            }
+
+            settings = read;
+            return true;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static AppSettings Load(string path)
     {
         try

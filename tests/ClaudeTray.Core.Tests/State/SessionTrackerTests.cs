@@ -34,6 +34,19 @@ public class SessionTrackerTests
     }
 
     [Fact]
+    public void With_no_retention_an_ended_session_is_removed_at_once()
+    {
+        _tracker.EndedRetention = TimeSpan.Zero;
+        var a = new Ev("a");
+        _tracker.Apply(a.Start());
+
+        var updates = _tracker.Apply(a.End("prompt_input_exit"));
+
+        Assert.True(Assert.Single(updates).Removed);
+        Assert.Equal(0, _tracker.Count);
+    }
+
+    [Fact]
     public void Clear_replaces_the_session_without_an_ended_row()
     {
         var a = new Ev("old");

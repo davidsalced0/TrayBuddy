@@ -16,6 +16,24 @@ public enum StatusGroup
 
 public sealed record SessionGroup(StatusGroup Group, IReadOnlyList<SessionState> Sessions);
 
+/// <summary>The details a session row shows, each marked with its own icon.</summary>
+public enum DetailKind
+{
+    PermissionMode,
+    WorkingFolder,
+    GitBranch,
+    GitChanges,
+    Memory,
+    Subagents,
+    BackgroundTasks,
+    Headless,
+    StepTimer,
+    SessionTimer,
+}
+
+/// <summary>One detail of a session row, such as its git branch.</summary>
+public sealed record SessionDetail(DetailKind Kind, string Text);
+
 /// <summary>Text and grouping rules for the session window (PLAN.md §4.2). Pure, so they are unit-tested.</summary>
 public static class SessionPresentation
 {
@@ -100,50 +118,67 @@ public static class SessionPresentation
             };
 
     /// <summary>
-    /// The quiet line under a row, as plain parts to join with " · ": what the user chose to see
-    /// (permission mode, working folder, git branch, background work) and "headless" when there is no window.
+    /// The quiet line under a row, in display order: what the user chose to see (permission mode,
+    /// working folder, git branch, background work) and "headless" when there is no window.
     /// </summary>
-    public static IReadOnlyList<string> Details(SessionState s, AppSettings settings, SessionExtras? extras = null)
+    public static IReadOnlyList<SessionDetail> Details(SessionState s, AppSettings settings, SessionExtras? extras = null)
     {
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(settings);
-        var parts = new List<string>(6);
+        var parts = new List<SessionDetail>(6);
 
         if (settings.ShowPermissionMode && ModeLabel(s.PermissionMode) is { } mode)
         {
-            parts.Add(mode);
+            parts.Add(new(DetailKind.PermissionMode, mode));
         }
 
         if (settings.ShowCurrentDirectory && RelativeDirectory(s.LaunchCwd, s.Cwd) is { } dir)
         {
-            parts.Add(dir);
+            parts.Add(new(DetailKind.WorkingFolder, dir));
         }
 
         if (settings.ShowGitBranch && !string.IsNullOrEmpty(extras?.GitBranch))
         {
-            parts.Add(extras.GitBranch);
+            parts.Add(new(DetailKind.GitBranch, extras.GitBranch));
         }
 
         if (settings.ShowBackgroundWork)
         {
             if (s.RunningSubagents.Count > 0)
             {
-                parts.Add(s.RunningSubagents.Count == 1 ? "1 subagent" : $"{s.RunningSubagents.Count} subagents");
+                parts.Add(new(DetailKind.Subagents, s.RunningSubagents.Count == 1 ? "1 subagent" : $"{s.RunningSubagents.Count} subagents"));
             }
 
             if (s.RunningShells > 0)
             {
-                parts.Add(s.RunningShells == 1 ? "1 background task" : $"{s.RunningShells} background tasks");
+                parts.Add(new(DetailKind.BackgroundTasks, s.RunningShells == 1 ? "1 background task" : $"{s.RunningShells} background tasks"));
             }
         }
 
         if (s.Terminal == TerminalBinding.None)
         {
-            parts.Add("headless");
+            parts.Add(new(DetailKind.Headless, "headless"));
         }
 
         return parts;
     }
+
+    /// <summary>
+    /// A detail in words, for hover text and screen readers, so its icon isn't the only clue:
+    /// "Git branch: main". Texts that already say what they are, such as "2 subagents", stay as they are.
+    /// </summary>
+    public static string Describe(DetailKind kind, string text) => kind switch
+    {
+        DetailKind.PermissionMode => $"Permission mode: {text}",
+        DetailKind.WorkingFolder => $"Working folder: {text}",
+        DetailKind.GitBranch => $"Git branch: {text}",
+        DetailKind.GitChanges => $"Uncommitted changes: {text}",
+        DetailKind.Memory => $"Memory: {text}",
+        DetailKind.Headless => "Headless: no terminal window",
+        DetailKind.StepTimer => $"Time in this step: {text}",
+        DetailKind.SessionTimer => $"Time since this session opened: {text}",
+        _ => text,
+    };
 
     /// <summary>The session's own claude.exe memory ("231 MB"), for its spot on the row; empty when hidden or unknown.</summary>
     public static string MemoryText(AppSettings settings, SessionExtras? extras)

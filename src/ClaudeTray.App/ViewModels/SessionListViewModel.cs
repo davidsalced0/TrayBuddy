@@ -58,6 +58,7 @@ internal sealed partial class SessionListViewModel : ObservableObject
         var groups = SessionPresentation.Group(visible);
         var names = SessionPresentation.DisplayNames(visible);
         var live = new HashSet<string>(StringComparer.Ordinal);
+        var light = SystemTheme.IsLight;
 
         for (var gi = 0; gi < groups.Count; gi++)
         {
@@ -85,7 +86,7 @@ internal sealed partial class SessionListViewModel : ObservableObject
                     _items[session.SessionId] = item;
                 }
 
-                item.Update(session, names[session.SessionId], now, settings, probe.Get(session, settings.NeedsGit, settings.ShowMemory));
+                item.Update(session, names[session.SessionId], now, settings, probe.Get(session, settings.NeedsGit, settings.ShowMemory), light);
 
                 var current = group.Items.IndexOf(item);
                 if (current < 0)

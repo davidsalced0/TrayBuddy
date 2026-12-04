@@ -106,7 +106,14 @@ public class SessionPresentationTests
         s.AddSubagentForTest("y");
         s.Terminal = TerminalBinding.None;
 
-        Assert.Equal(["plan mode", "2 subagents", "2 background tasks", "headless"], SessionPresentation.Details(s, All));
+        Assert.Equal(
+            [
+                new(DetailKind.PermissionMode, "plan mode"),
+                new(DetailKind.Subagents, "2 subagents"),
+                new(DetailKind.BackgroundTasks, "2 background tasks"),
+                new SessionDetail(DetailKind.Headless, "headless"),
+            ],
+            SessionPresentation.Details(s, All));
     }
 
     [Theory]
@@ -128,7 +135,12 @@ public class SessionPresentationTests
         var extras = new SessionPresentation.SessionExtras("main", 3, new MemoryUsage(231L * 1024 * 1024, 181L * 1024 * 1024, 4));
 
         Assert.Equal(
-            ["auto mode", "src", "main", "1 background task"],
+            [
+                new(DetailKind.PermissionMode, "auto mode"),
+                new(DetailKind.WorkingFolder, "src"),
+                new(DetailKind.GitBranch, "main"),
+                new SessionDetail(DetailKind.BackgroundTasks, "1 background task"),
+            ],
             SessionPresentation.Details(s, All, extras));
 
         var quiet = new AppSettings
@@ -161,6 +173,15 @@ public class SessionPresentationTests
         Assert.Equal(string.Empty, SessionPresentation.GitChangesText(All with { ShowGitChanges = false }, new(GitChanges: 3)));
         Assert.Empty(SessionPresentation.Details(s, All, new(GitChanges: 3)));
     }
+
+    [Theory]
+    [InlineData(DetailKind.PermissionMode, "plan mode", "Permission mode: plan mode")]
+    [InlineData(DetailKind.GitBranch, "main", "Git branch: main")]
+    [InlineData(DetailKind.GitChanges, "clean", "Uncommitted changes: clean")]
+    [InlineData(DetailKind.Subagents, "2 subagents", "2 subagents")]
+    [InlineData(DetailKind.Headless, "headless", "Headless: no terminal window")]
+    public void Details_are_described_in_words(DetailKind kind, string text, string expected) =>
+        Assert.Equal(expected, SessionPresentation.Describe(kind, text));
 
     [Theory]
     [InlineData(@"C:\work\api", @"C:\work\api", null)]

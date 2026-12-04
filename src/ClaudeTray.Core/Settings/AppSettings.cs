@@ -3,12 +3,20 @@ using System.Text.Json.Serialization;
 namespace ClaudeTray.Core.Settings;
 
 /// <summary>
-/// What the user can customize (PLAN.md §4.5). Stored as JSON in <c>settings.json</c>, so it can
-/// be edited by hand until the settings window exists. Unknown or missing keys keep their defaults.
+/// What the user can customize (PLAN.md §4.5), in the settings window or by editing <c>settings.json</c>.
+/// Unknown or missing keys keep their defaults, and numbers are kept within their ranges.
 /// </summary>
 // Plain setters, not init: the System.Text.Json source generator resets init-only properties missing from the file to false.
 public sealed record AppSettings
 {
+    public const int MaxNotificationDelaySeconds = 60;
+    public const int MaxDoneNotificationMinSeconds = 600;
+    public const int MaxEndedRetentionSeconds = 600;
+
+    private int _doneNotificationMinSeconds = 30;
+    private int _notificationDelaySeconds = 5;
+    private int _endedRetentionSeconds = 30;
+
     // --- What a session row shows (the second line is the status; these fill the third) ---
 
     /// <summary>Claude's permission mode when it isn't the default: "auto mode", "plan mode"…</summary>
@@ -32,6 +40,18 @@ public sealed record AppSettings
     /// <summary>The timer for the current step (time in the current status), under the session timer.</summary>
     public bool ShowStepTimer { get; set; } = true;
 
+    /// <summary>Mark each detail on a row with its icon; without them the details are separated by dots.</summary>
+    public bool ShowDetailIcons { get; set; } = true;
+
+    // --- Sessions ---
+
+    /// <summary>How long an ended session stays in the list (0: removed at once). Crashed sessions have a fixed time.</summary>
+    public int EndedRetentionSeconds
+    {
+        get => _endedRetentionSeconds;
+        set => _endedRetentionSeconds = Math.Clamp(value, 0, MaxEndedRetentionSeconds);
+    }
+
     // --- Behavior ---
 
     /// <summary>Ask before exiting from the session window. The tray menu's Exit never asks.</summary>
@@ -49,6 +69,15 @@ public sealed record AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<RowClickAction>))]
     public RowClickAction RowClickAction { get; set; } = RowClickAction.Tab;
 
+    // --- Tray icon ---
+
+    /// <summary>How the tray icon draws the states.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<TrayIconStyle>))]
+    public TrayIconStyle TrayIconStyle { get; set; } = TrayIconStyle.Dynamic;
+
+    /// <summary>The tray icon moves while a session is working or needs you (see <see cref="Settings.TrayIconStyle"/>).</summary>
+    public bool AnimateIcon { get; set; } = true;
+
     // --- Notifications (PLAN.md §4.4) ---
 
     /// <summary>Notify when a session waits for a permission, an answer or a plan approval.</summary>
@@ -60,15 +89,23 @@ public sealed record AppSettings
     /// <summary>Notify when a long turn finishes (see <see cref="DoneNotificationMinSeconds"/>).</summary>
     public bool NotifyDone { get; set; } = true;
 
-    /// <summary>A finished turn is notified only if it took at least this long.</summary>
-    public int DoneNotificationMinSeconds { get; set; } = 30;
+    /// <summary>A finished turn is notified only if it took at least this long (0: every turn).</summary>
+    public int DoneNotificationMinSeconds
+    {
+        get => _doneNotificationMinSeconds;
+        set => _doneNotificationMinSeconds = Math.Clamp(value, 0, MaxDoneNotificationMinSeconds);
+    }
 
     /// <summary>
     /// How long a permission, question or plan may wait before it is notified. Most are answered
     /// within seconds, at the terminal, and never need a notification. Permissions and plans are
     /// also held until Claude Code reports them still waiting (~6 s), so for them this is a minimum.
     /// </summary>
-    public int NotificationDelaySeconds { get; set; } = 5;
+    public int NotificationDelaySeconds
+    {
+        get => _notificationDelaySeconds;
+        set => _notificationDelaySeconds = Math.Clamp(value, 0, MaxNotificationDelaySeconds);
+    }
 
     /// <summary>Notifications are muted until this time ("Do not disturb"); null when not muted.</summary>
     public DateTimeOffset? DoNotDisturbUntil { get; set; }
@@ -76,6 +113,18 @@ public sealed record AppSettings
     /// <summary>True when any setting needs the git status of the working folder.</summary>
     [JsonIgnore]
     public bool NeedsGit => ShowGitBranch || ShowGitChanges;
+}
+
+/// <summary>How the tray icon draws the states.</summary>
+public enum TrayIconStyle
+{
+    /// <summary>A turning arc around the Working disc, a pulse for Needs you.</summary>
+    [JsonStringEnumMemberName("dynamic")]
+    Dynamic,
+
+    /// <summary>Plain colored dots and rings; Working and Needs you pulse.</summary>
+    [JsonStringEnumMemberName("simple")]
+    Simple,
 }
 
 /// <summary>What clicking a session (its row or its notification) does in the terminal.</summary>

@@ -69,6 +69,8 @@ internal sealed partial class SessionPanel : UserControl
 
     private void OnConfirmExit(object sender, RoutedEventArgs e) => _actions.RequestExit();
 
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => _actions.OpenSettings();
+
     private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
