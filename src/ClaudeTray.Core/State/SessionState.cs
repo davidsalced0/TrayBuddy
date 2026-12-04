@@ -78,8 +78,18 @@ public sealed class SessionState
     /// <summary>Tool whose permission dialog / question is pending (attention states).</summary>
     public string? PendingToolName { get; internal set; }
 
-    /// <summary>A Notification arrived for the current attention state.</summary>
+    /// <summary>
+    /// A Notification arrived for the current attention state. For a permission it means Claude
+    /// Code itself saw the dialog still unanswered, and untouched, for 6 s.
+    /// </summary>
     public bool AttentionNotified { get; internal set; }
+
+    /// <summary>
+    /// A permission dialog we assumed was approved because Claude Code never said it was still
+    /// waiting (see <see cref="SessionStateMachine.AssumePermissionAnswered"/>). Kept so a late
+    /// notification can bring it back as it was.
+    /// </summary>
+    internal AssumedPermission? AssumedAnswered { get; set; }
 
     /// <summary>Background shells still running at the last Stop.</summary>
     public int RunningShells { get; internal set; }
@@ -167,3 +177,6 @@ public enum TerminalBinding
     /// <summary>No terminal window: headless run, editor extension, or the process is gone.</summary>
     None,
 }
+
+/// <summary>A permission dialog assumed approved: what it was about, and since when it was showing.</summary>
+internal sealed record AssumedPermission(string? ToolName, string? Detail, DateTimeOffset Since);

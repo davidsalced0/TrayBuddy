@@ -65,7 +65,8 @@ public sealed record AppSettings
 
     /// <summary>
     /// How long a permission, question or plan may wait before it is notified. Most are answered
-    /// within seconds, at the terminal, and never need a notification.
+    /// within seconds, at the terminal, and never need a notification. Permissions and plans are
+    /// also held until Claude Code reports them still waiting (~6 s), so for them this is a minimum.
     /// </summary>
     public int NotificationDelaySeconds { get; set; } = 5;
 

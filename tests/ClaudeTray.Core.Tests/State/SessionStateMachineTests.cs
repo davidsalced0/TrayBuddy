@@ -6,6 +6,8 @@ namespace ClaudeTray.Core.Tests.State;
 
 public class SessionStateMachineTests
 {
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(8);
+
     private readonly Ev _ev = new();
     private readonly SessionState _s = new("s1", Ev.T0);
 
@@ -95,6 +97,79 @@ public class SessionStateMachineTests
         Assert.Equal(NeedsPermission, Apply(_ev.Notify(HookValues.NotificationType.PermissionPrompt, "Claude needs your permission")));
         Assert.True(_s.AttentionNotified);
         Assert.Equal(detail, _s.Detail);
+    }
+
+    [Fact]
+    public void A_permission_never_reported_waiting_is_assumed_approved_after_the_delay()
+    {
+        Apply(_ev.Start(), _ev.Prompt(), _ev.Pre("Bash", "b"), _ev.Permission("Bash"));
+        var since = _s.StatusSince;
+
+        Assert.False(SessionStateMachine.AssumePermissionAnswered(_s, since.AddSeconds(7.9), Wait).Changed);
+        Assert.Equal(new Transition(NeedsPermission, RunningTool), SessionStateMachine.AssumePermissionAnswered(_s, since.AddSeconds(8), Wait));
+        Assert.Equal(_s.OpenTools["b"], _s.Detail);
+        Assert.Null(_s.PendingToolName);
+
+        Assert.Equal(Thinking, Apply(_ev.Post("Bash", "b")));
+    }
+
+    [Fact]
+    public void A_permission_reported_waiting_is_never_assumed_approved()
+    {
+        Apply(_ev.Start(), _ev.Prompt(), _ev.Pre("Bash", "b"), _ev.Permission("Bash"),
+            _ev.Notify(HookValues.NotificationType.PermissionPrompt));
+
+        Assert.False(SessionStateMachine.AssumePermissionAnswered(_s, _ev.Now.AddHours(1), Wait).Changed);
+        Assert.Equal(NeedsPermission, _s.Status);
+    }
+
+    [Theory]
+    [InlineData("AskUserQuestion")]
+    [InlineData("ExitPlanMode")]
+    public void Questions_and_plans_are_never_assumed_answered(string tool)
+    {
+        Apply(_ev.Start(), _ev.Prompt(), _ev.Pre(tool, "t"), _ev.Permission(tool));
+        var status = _s.Status;
+
+        Assert.False(SessionStateMachine.AssumePermissionAnswered(_s, _ev.Now.AddHours(1), Wait).Changed);
+        Assert.Equal(status, _s.Status);
+    }
+
+    [Fact]
+    public void A_late_report_brings_the_assumed_approved_permission_back_as_it_was()
+    {
+        Apply(_ev.Start(), _ev.Prompt(), _ev.Pre("Bash", "b"), _ev.Permission("Bash"));
+        var (since, detail) = (_s.StatusSince, _s.Detail);
+        SessionStateMachine.AssumePermissionAnswered(_s, since.AddSeconds(8), Wait);
+
+        Assert.Equal(NeedsPermission, Apply(_ev.Notify(HookValues.NotificationType.PermissionPrompt, "Claude needs your permission")));
+        Assert.Equal(since, _s.StatusSince);
+        Assert.Equal(detail, _s.Detail);
+        Assert.Equal("Bash", _s.PendingToolName);
+        Assert.True(_s.AttentionNotified);
+
+        Assert.Equal(Thinking, Apply(_ev.Post("Bash", "b")));
+    }
+
+    [Fact]
+    public void A_subagent_tool_assumed_approved_ends_when_it_finishes()
+    {
+        Apply(_ev.Start(), _ev.Prompt(), _ev.SubStart("a1"), _ev.Pre("Bash", "sb", agent: "a1"), _ev.Permission("Bash"));
+        SessionStateMachine.AssumePermissionAnswered(_s, _ev.Now.AddSeconds(8), Wait);
+        Assert.Equal(RunningTool, _s.Status);
+
+        Assert.Equal(Thinking, Apply(_ev.Post("Bash", "sb", agent: "a1")));
+    }
+
+    [Fact]
+    public void A_report_after_the_assumed_approved_tool_finished_is_treated_as_a_new_dialog()
+    {
+        Apply(_ev.Start(), _ev.Prompt(), _ev.Pre("Bash", "b"), _ev.Permission("Bash"));
+        SessionStateMachine.AssumePermissionAnswered(_s, _ev.Now.AddSeconds(8), Wait);
+        Apply(_ev.Post("Bash", "b"));
+
+        Assert.Equal(NeedsPermission, Apply(_ev.Notify(HookValues.NotificationType.PermissionPrompt, "Claude needs your permission")));
+        Assert.Equal("Claude needs your permission", _s.Detail);
     }
 
     [Fact]

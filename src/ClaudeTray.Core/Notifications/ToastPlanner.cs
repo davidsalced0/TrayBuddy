@@ -21,7 +21,8 @@ public sealed record ToastRequest(string SessionId, ToastKind Kind, bool Silent)
 /// session update and asks it, on a timer, which notifications are due.
 /// <list type="bullet">
 /// <item>Permission, question and plan wait <see cref="AppSettings.NotificationDelaySeconds"/>
-/// first, and are dropped if the user acts meanwhile (the usual case).</item>
+/// first, and are dropped if the user acts meanwhile (the usual case). Permission and plan also
+/// wait for Claude Code to confirm the dialog is still waiting (<see cref="WaitsForConfirmation"/>).</item>
 /// <item>Errors are notified at once; finished turns at once, only when they took long enough.</item>
 /// <item>A shown notification is withdrawn when its session leaves the status it was about.</item>
 /// <item>A second notification for a session within <see cref="Cooldown"/> is silent: it replaces
@@ -50,6 +51,15 @@ public sealed class ToastPlanner
         SessionStatus.Done => ToastKind.Done,
         _ => null,
     };
+
+    /// <summary>
+    /// Permission and plan notifications also wait for Claude Code's own
+    /// <c>Notification(permission_prompt)</c>, sent only while the dialog is unanswered and
+    /// untouched for 6 s. Without it, approving a long-running tool would still be notified (its
+    /// <c>PostToolUse</c> comes only when it finishes), and so would a user busy in the dialog.
+    /// Questions (AskUserQuestion) never get that notification, so they rely on the delay alone.
+    /// </summary>
+    public static bool WaitsForConfirmation(ToastKind kind) => kind is ToastKind.NeedsPermission or ToastKind.PlanReady;
 
     public static bool IsEnabled(ToastKind kind, AppSettings settings)
     {
@@ -121,6 +131,11 @@ public sealed class ToastPlanner
         var result = new List<ToastRequest>(due.Count);
         foreach (var (id, p) in due)
         {
+            if (WaitsForConfirmation(p.Kind) && find(id) is { AttentionNotified: false } waiting && p.Matches(waiting))
+            {
+                continue; // Still pending: Claude Code hasn't said the dialog is waiting yet.
+            }
+
             _pending.Remove(id);
             if (find(id) is not { } s || !p.Matches(s) || !IsEnabled(p.Kind, settings)
                 || DoNotDisturb.IsActive(settings, now) || suppress(s))

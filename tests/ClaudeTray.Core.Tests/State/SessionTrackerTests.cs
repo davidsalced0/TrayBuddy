@@ -9,6 +9,31 @@ public class SessionTrackerTests
     private readonly SessionTracker _tracker = new();
 
     [Fact]
+    public void Only_permissions_waiting_long_enough_are_assumed_answered()
+    {
+        var a = new Ev("a");
+        var b = new Ev("b");
+        _tracker.Apply(a.Start());
+        _tracker.Apply(b.Make(HookEventNames.SessionStart, e => e with { Source = HookValues.Source.Startup, ClaudePid = 200 }));
+        foreach (var e in new[] { a.Prompt(), a.Pre("Bash", "x"), a.Permission("Bash") })
+        {
+            _tracker.Apply(e);
+        }
+
+        var at = _tracker.Find("a")!.StatusSince + _tracker.PermissionAnsweredAfter;
+        foreach (var e in new[] { b.Prompt(), b.Pre("Bash", "y"), b.Permission("Bash") })
+        {
+            _tracker.Apply(e with { ClaudePid = 200, Timestamp = at.AddSeconds(-1) });
+        }
+
+        var update = Assert.Single(_tracker.AssumePermissionsAnswered(at));
+
+        Assert.Equal("a", update.Session.SessionId);
+        Assert.Equal(RunningTool, update.Transition.To);
+        Assert.Equal(NeedsPermission, _tracker.Find("b")!.Status);
+    }
+
+    [Fact]
     public void Clear_replaces_the_session_without_an_ended_row()
     {
         var a = new Ev("old");

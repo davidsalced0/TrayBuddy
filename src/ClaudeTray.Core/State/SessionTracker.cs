@@ -20,6 +20,13 @@ public sealed class SessionTracker
     /// <summary>How long an unresponsive session (process gone) stays in the list.</summary>
     public TimeSpan UnresponsiveRetention { get; init; } = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// How long a tool permission may wait without <c>Notification(permission_prompt)</c> before
+    /// it is taken as approved. Claude Code sends that notification 6.0 s after the dialog appears
+    /// when nobody touches it (measured), so this leaves 2 s of margin.
+    /// </summary>
+    public TimeSpan PermissionAnsweredAfter { get; init; } = TimeSpan.FromSeconds(8);
+
     public int Count => _sessions.Count;
 
     /// <summary>
@@ -118,6 +125,17 @@ public sealed class SessionTracker
         _sessions.Values
             .Where(s => SameProcess(s, claudePid, claudeStart))
             .Select(s => new SessionUpdate(s, SessionStateMachine.MarkProcessExited(s, now)))
+            .Where(u => u.Transition.Changed)
+            .ToList();
+
+    /// <summary>
+    /// Takes tool permissions that waited <see cref="PermissionAnsweredAfter"/> without Claude Code
+    /// saying they're still waiting as approved (see <see cref="SessionStateMachine.AssumePermissionAnswered"/>).
+    /// Call it about once a second.
+    /// </summary>
+    public IReadOnlyList<SessionUpdate> AssumePermissionsAnswered(DateTimeOffset now) =>
+        _sessions.Values
+            .Select(s => new SessionUpdate(s, SessionStateMachine.AssumePermissionAnswered(s, now, PermissionAnsweredAfter)))
             .Where(u => u.Transition.Changed)
             .ToList();
 

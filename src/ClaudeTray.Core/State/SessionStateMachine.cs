@@ -86,6 +86,29 @@ public static class SessionStateMachine
         return new(from, s.Status);
     }
 
+    /// <summary>
+    /// Approving a permission fires no hook until the tool finishes, which for a build or a test
+    /// run can take minutes. Claude Code sends <c>Notification(permission_prompt)</c> once the
+    /// dialog has been left unanswered and untouched for 6 s. So when a tool permission has waited
+    /// <paramref name="after"/> without that notification, it was most likely approved and the
+    /// tool is running. If the notification comes after all (the user was moving around the
+    /// dialog), <see cref="OnNotification"/> brings the dialog back as it was.
+    /// Questions and plans are left alone: answering them ends their tool at once.
+    /// </summary>
+    public static Transition AssumePermissionAnswered(SessionState s, DateTimeOffset now, TimeSpan after)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        var from = s.Status;
+        if (s.Status == SessionStatus.NeedsPermission && !s.AttentionNotified && now - s.StatusSince >= after)
+        {
+            s.AssumedAnswered = new AssumedPermission(s.PendingToolName, s.Detail, s.StatusSince);
+            s.PendingToolName = null;
+            Set(s, SessionStatus.RunningTool, now, s.OpenTools.Values.LastOrDefault(v => v is not null) ?? s.Detail);
+        }
+
+        return new(from, s.Status);
+    }
+
     /// <summary>claude.exe exited without a SessionEnd (crash, killed terminal).</summary>
     public static Transition MarkProcessExited(SessionState s, DateTimeOffset now)
     {
@@ -163,6 +186,7 @@ public static class SessionStateMachine
 
         s.PendingToolName = null;
         s.AttentionNotified = false;
+        s.AssumedAnswered = null;
         s.ClearOpenTools();
         Set(s, SessionStatus.Thinking, e.Timestamp, e.IsSyntheticPrompt ? "Subagent reported back" : null);
     }
@@ -207,6 +231,14 @@ public static class SessionStateMachine
             s.CloseTool(e.ToolUseId);
         }
 
+        // The tool of a permission we assumed approved finished: it really was approved.
+        var assumedDone = s.AssumedAnswered is { } assumed
+            && (assumed.ToolName is null || string.Equals(assumed.ToolName, e.ToolName, StringComparison.Ordinal));
+        if (assumedDone)
+        {
+            s.AssumedAnswered = null;
+        }
+
         if (s.Status.IsWaitingForUser())
         {
             // Only the tool the dialog was about answers it (a subagent's tool can need permission too).
@@ -220,9 +252,9 @@ public static class SessionStateMachine
             s.PendingToolName = null;
             s.AttentionNotified = false;
         }
-        else if (e.IsFromSubagent)
+        else if (e.IsFromSubagent && !assumedDone)
         {
-            return; // Subagent activity never changes the main status.
+            return; // Subagent activity never changes the main status (but it ends a subagent's approved tool).
         }
 
         if (s.OpenTools.Count > 0)
@@ -240,6 +272,7 @@ public static class SessionStateMachine
     {
         s.PendingToolName = e.ToolName;
         s.AttentionNotified = false;
+        s.AssumedAnswered = null;
         s.TurnStartedAt ??= e.Timestamp;
 
         switch (e.ToolName)
@@ -261,7 +294,17 @@ public static class SessionStateMachine
         switch (e.NotificationType)
         {
             case HookValues.NotificationType.PermissionPrompt:
-                if (!s.Status.IsWaitingForUser())
+                if (s.AssumedAnswered is { } assumed && !s.Status.IsWaitingForUser())
+                {
+                    // We took the dialog for approved, but it is still waiting: put it back, with
+                    // its original start time so the step timer and the toast don't start over.
+                    s.AssumedAnswered = null;
+                    s.PendingToolName = assumed.ToolName;
+                    s.Status = SessionStatus.NeedsPermission;
+                    s.StatusSince = assumed.Since;
+                    s.Detail = assumed.Detail;
+                }
+                else if (!s.Status.IsWaitingForUser())
                 {
                     // We missed the PermissionRequest (e.g. the app started late).
                     s.PendingToolName = null;
@@ -321,6 +364,7 @@ public static class SessionStateMachine
         s.ClearOpenTools();
         s.PendingToolName = null;
         s.AttentionNotified = false;
+        s.AssumedAnswered = null;
 
         if (e.BackgroundTasks is { } tasks)
         {
@@ -369,6 +413,7 @@ public static class SessionStateMachine
         s.ClearOpenTools();
         s.PendingToolName = null;
         s.AttentionNotified = false;
+        s.AssumedAnswered = null;
         s.TurnStartedAt = null;
     }
 
