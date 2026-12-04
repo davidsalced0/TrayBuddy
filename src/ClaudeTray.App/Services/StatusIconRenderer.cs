@@ -2,28 +2,29 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using ClaudeTray.App.Interop;
 using ClaudeTray.Core.Presentation;
+using ClaudeTray.Core.Settings;
 
 namespace ClaudeTray.App.Services;
 
 /// <summary>
 /// Turns <see cref="StatusIconArt"/> into the icon handles the tray needs, at the small-icon size
-/// of the taskbar's monitor and for the current taskbar colors. Icons are cached until those
+/// of the taskbar's monitor and for the current taskbar colors. Icons are cached per style until those
 /// change (<see cref="UpdateEnvironment"/>) or the app exits, so no handles leak.
 /// </summary>
 internal sealed partial class StatusIconRenderer : IDisposable
 {
-    private Dictionary<(TrayLook Look, int Frame), Icon> _cache = [];
-    private IconStyle _style = CurrentStyle();
+    private Dictionary<(TrayIconStyle Style, TrayLook Look, int Frame), Icon> _cache = [];
+    private IconSurroundings _surroundings = CurrentSurroundings();
     private int _size = CurrentSize();
 
-    public Icon Get(TrayLook look, int frame = 0)
+    public Icon Get(TrayIconStyle style, TrayLook look, int frame = 0)
     {
-        if (!_cache.TryGetValue((look, frame), out var icon))
+        if (!_cache.TryGetValue((style, look, frame), out var icon))
         {
-            using var bitmap = StatusIconArt.Draw(look, _size, _style, frame);
+            using var bitmap = StatusIconArt.Draw(look, _size, _surroundings, style, frame);
             // Icon.FromHandle doesn't own the handle; Release() destroys it explicitly.
             icon = Icon.FromHandle(bitmap.GetHicon());
-            _cache[(look, frame)] = icon;
+            _cache[(style, look, frame)] = icon;
         }
 
         return icon;
@@ -35,15 +36,15 @@ internal sealed partial class StatusIconRenderer : IDisposable
     /// </summary>
     public IDisposable? UpdateEnvironment()
     {
-        var style = CurrentStyle();
+        var surroundings = CurrentSurroundings();
         var size = CurrentSize();
-        if (style == _style && size == _size)
+        if (surroundings == _surroundings && size == _size)
         {
             return null;
         }
 
-        AppLog.Info($"Tray icons redrawn: {size} px, {(style.LightTaskbar ? "light" : "dark")} taskbar{(style.HighContrast ? ", high contrast" : "")}");
-        (_style, _size) = (style, size);
+        AppLog.Info($"Tray icons redrawn: {size} px, {(surroundings.LightTaskbar ? "light" : "dark")} taskbar{(surroundings.HighContrast ? ", high contrast" : "")}");
+        (_surroundings, _size) = (surroundings, size);
         var old = new Retired(_cache);
         _cache = [];
         return old;
@@ -55,14 +56,14 @@ internal sealed partial class StatusIconRenderer : IDisposable
         _cache.Clear();
     }
 
-    private static IconStyle CurrentStyle()
+    private static IconSurroundings CurrentSurroundings()
     {
         if (NativeMethods.IsHighContrast())
         {
-            return new IconStyle(SystemColors.Window.GetBrightness() > 0.5f, HighContrast: true);
+            return new IconSurroundings(SystemColors.Window.GetBrightness() > 0.5f, HighContrast: true);
         }
 
-        return new IconStyle(SystemTheme.IsLight, HighContrast: false);
+        return new IconSurroundings(SystemTheme.IsLight, HighContrast: false);
     }
 
     private static int CurrentSize()
@@ -73,7 +74,7 @@ internal sealed partial class StatusIconRenderer : IDisposable
         return size > 0 ? size : 16;
     }
 
-    private static void Release(Dictionary<(TrayLook, int), Icon> icons)
+    private static void Release(Dictionary<(TrayIconStyle, TrayLook, int), Icon> icons)
     {
         foreach (var icon in icons.Values)
         {
@@ -83,7 +84,7 @@ internal sealed partial class StatusIconRenderer : IDisposable
         }
     }
 
-    private sealed class Retired(Dictionary<(TrayLook, int), Icon> icons) : IDisposable
+    private sealed class Retired(Dictionary<(TrayIconStyle, TrayLook, int), Icon> icons) : IDisposable
     {
         public void Dispose() => Release(icons);
     }
