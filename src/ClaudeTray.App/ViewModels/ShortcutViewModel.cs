@@ -45,6 +45,13 @@ internal sealed partial class ShortcutViewModel : ObservableObject
     [ObservableProperty]
     public partial string ChangeName { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Whether a press was seen: Windows can accept a shortcut that another program then swallows,
+    /// so only pressing it tells. Empty while the shortcut is off or not working.
+    /// </summary>
+    [ObservableProperty]
+    public partial string CheckText { get; private set; } = string.Empty;
+
     [ObservableProperty]
     public partial bool HasWarning { get; private set; }
 
@@ -72,6 +79,9 @@ internal sealed partial class ShortcutViewModel : ObservableObject
         var shortcut = Hotkeys.Shortcut;
         Keys = shortcut.KeyNames();
         ChangeName = $"Shortcut: {shortcut}. Change it";
+        CheckText = Hotkeys.Status != ShortcutStatus.Active ? string.Empty
+            : Hotkeys.HasArrived ? "✓ Works: the last press reached Claude Tray"
+            : "Press it once to check that it works. If nothing happens, another program takes it: pick other keys.";
 
         (WarningTitle, WarningMessage) = Hotkeys.Status switch
         {

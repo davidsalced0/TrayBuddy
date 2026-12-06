@@ -32,6 +32,7 @@ internal sealed class HotkeyService : IDisposable
     private readonly HotkeyWindow _window = new();
     private Hotkey? _registered;
     private bool _suspended;
+    private Hotkey? _arrivedFor; // the shortcut that was last seen arriving
 
     public HotkeyService(SettingsService settings)
     {
@@ -40,6 +41,12 @@ internal sealed class HotkeyService : IDisposable
         {
             if (id == ShowId)
             {
+                if (!HasArrived)
+                {
+                    _arrivedFor = _registered;
+                    Changed?.Invoke(this, EventArgs.Empty);
+                }
+
                 Pressed?.Invoke(this, EventArgs.Empty);
             }
         };
@@ -48,6 +55,12 @@ internal sealed class HotkeyService : IDisposable
     }
 
     public ShortcutStatus Status { get; private set; }
+
+    /// <summary>
+    /// The shortcut was pressed and reached the app since it was registered. Registering can succeed and the
+    /// keys still never arrive, when another program swallows them first; only a press tells.
+    /// </summary>
+    public bool HasArrived => _arrivedFor is { } keys && keys == Shortcut && Status == ShortcutStatus.Active;
 
     /// <summary>The shortcut in the settings, or the default when that isn't one.</summary>
     public Hotkey Shortcut => Configured ?? Hotkey.Default;
@@ -58,7 +71,7 @@ internal sealed class HotkeyService : IDisposable
     /// <summary>The shortcut was pressed. Raised on the UI thread.</summary>
     public event EventHandler? Pressed;
 
-    /// <summary><see cref="Status"/> changed.</summary>
+    /// <summary><see cref="Status"/>, the shortcut or <see cref="HasArrived"/> changed.</summary>
     public event EventHandler? Changed;
 
     private Hotkey? Configured => Hotkey.Parse(_settings.Current.Shortcut) is { Verdict: not HotkeyVerdict.NeedsTwoModifiers } h ? h : null;

@@ -16,7 +16,7 @@
         <toolkit:SettingsCard Header="Keyboard shortcut" Description="Open and hide the session list from any app">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.Enabled, Mode=TwoWay}" AutomationProperties.Name="Keyboard shortcut" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Shortcut" IsEnabled="{x:Bind ViewModel.Enabled, Mode=OneWay}">
+        <toolkit:SettingsCard Header="Shortcut" Description="{x:Bind ViewModel.CheckText, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.Enabled, Mode=OneWay}">
             <Button Click="OnChange" AutomationProperties.Name="{x:Bind ViewModel.ChangeName, Mode=OneWay}" ToolTipService.ToolTip="Change the shortcut">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <local:KeyCaps Keys="{x:Bind ViewModel.Keys, Mode=OneWay}" FontSize="12" />
