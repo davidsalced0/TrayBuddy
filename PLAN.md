@@ -188,7 +188,7 @@ The **application icon** (the exe's, so also Start with Windows, Task Manager an
 ## 4. UI / UX
 
 ### 4.1 Tray icon
-- **Picture:** the buddy and its animations described in §3.4. That is the **Dynamic** style, the default. The **Simple** style (`trayIconStyle`, §4.5) is colored discs and rings: a spinner arc turns around a smaller disc while working and the disc pulses for Needs you. With `animateIcon` off it is the plain dots and rings first used. Both follow the taskbar's colors and high contrast, and both stay still with `animateIcon` off.
+- **Picture:** the buddy and its animations described in §3.4. That is the **Buddy** style, the default. The **Simple** style (`trayIconStyle`, §4.5) is colored discs and rings: a spinner arc turns around a smaller disc while working and the disc pulses for Needs you. With `animateIcon` off it is the plain dots and rings first used. Both follow the taskbar's colors and high contrast, and both stay still with `animateIcon` off.
 - **Hover tooltip:** aggregate summary.
 - **Left click:** opens or closes the **session window** (§4.2).
 - **Right click:** command menu (§4.3). No session list there any more.
@@ -307,7 +307,7 @@ Keys (camelCase; booleans are `true` by default unless noted):
 - `markSeenOnTerminalFocus` (default `false`): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
 - Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30; 0–600, 0 = every finished turn), `notificationDelaySeconds` (5; 0–60; a minimum for permission and plan toasts, see §4.4), `doNotDisturbUntil` (set by the tray menu or the Notifications page)
 - `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
-- `trayIconStyle` (`dynamic` / `simple`): how the tray icon draws the states (§4.1)
+- `trayIconStyle` (`buddy` / `simple`; the old name `dynamic` still reads as `buddy`): how the tray icon draws the states (§4.1)
 - `animateIcon`: animate the tray icon (§3.4)
 - Start with Windows (not built yet)
 - Numbers outside their range are clamped.
