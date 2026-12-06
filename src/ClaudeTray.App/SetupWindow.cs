@@ -3,6 +3,7 @@ using ClaudeTray.App.Services;
 using ClaudeTray.App.ViewModels;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Win32;
 using Windows.Graphics;
@@ -24,6 +25,8 @@ internal sealed class SetupWindow : Window
     private readonly SettingsViewModel _settingsViewModel;
     private readonly HookViewModel _hookViewModel;
     private readonly SetupView _view;
+    private bool _closeConfirmed;
+    private bool _asking;
 
     public SetupWindow(SettingsService settings, StartupService startup, HookStatusService hook, ToastService toasts, bool firstRun)
     {
@@ -31,11 +34,13 @@ internal sealed class SetupWindow : Window
         _settingsViewModel = new SettingsViewModel(settings, startup);
         _hookViewModel = new HookViewModel(hook);
         _view = new SetupView(_settingsViewModel, _hookViewModel, toasts, firstRun);
+        FirstRun = firstRun;
         _view.Finished += (_, _) =>
         {
             Finished = true;
             Close();
         };
+        AppWindow.Closing += OnClosing;
 
         Title = "Claude Tray setup";
         SystemBackdrop = new MicaBackdrop();
@@ -67,6 +72,61 @@ internal sealed class SetupWindow : Window
 
     /// <summary>Finish was clicked: the setup is done. False when the window was closed before the end.</summary>
     public bool Finished { get; private set; }
+
+    /// <summary>The app showed the setup on its own; closing it before the end quits the app.</summary>
+    public bool FirstRun { get; }
+
+    /// <summary>Closes without asking, for the app's own Exit.</summary>
+    public void CloseWithoutAsking()
+    {
+        _closeConfirmed = true;
+        Close();
+    }
+
+    /// <summary>
+    /// The title bar's close button or Alt+F4 on a first run before Finish: quitting the setup quits
+    /// the app (it shows again next time), so the user confirms it first.
+    /// </summary>
+    private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (!FirstRun || Finished || _closeConfirmed)
+        {
+            return;
+        }
+
+        args.Cancel = true;
+        if (_asking || _view.XamlRoot is null)
+        {
+            return;
+        }
+
+        _asking = true;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = _view.XamlRoot,
+            RequestedTheme = _view.RequestedTheme,
+            Title = "Quit the setup?",
+            Content = "Claude Tray will close too. The setup starts again the next time you open Claude Tray.",
+            PrimaryButtonText = "Quit",
+            CloseButtonText = "Continue setup",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        ContentDialogResult answer;
+        try
+        {
+            answer = await dialog.ShowAsync();
+        }
+        finally
+        {
+            _asking = false;
+        }
+
+        if (answer == ContentDialogResult.Primary)
+        {
+            CloseWithoutAsking();
+        }
+    }
 
     public void BringToFront()
     {

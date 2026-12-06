@@ -31,6 +31,7 @@ public partial class App : Application
     private TerminalFocusWatcher? _focusWatcher;
     private StartupService? _startup;
     private SetupWindow? _setup;
+    private bool _exiting;
 
     public App()
     {
@@ -148,6 +149,12 @@ public partial class App : Application
             }
 
             _setup = null;
+            if (!setup.Finished && setup.FirstRun)
+            {
+                // The user confirmed quitting a first-run setup: the app goes too, and the setup comes back next time.
+                AppLog.Info("First-run setup closed before the end");
+                ExitApp();
+            }
         };
         AppLog.Info(firstRun ? "Showing the first-run setup" : "Showing the setup again");
         setup.BringToFront();
@@ -185,6 +192,12 @@ public partial class App : Application
 
     private async void ExitApp()
     {
+        if (_exiting)
+        {
+            return; // closing the setup below can ask for it again
+        }
+
+        _exiting = true;
         AppLog.Info("Exiting");
         _stopListening?.Cancel();
         _hookTimer?.Stop();
@@ -192,7 +205,7 @@ public partial class App : Application
         _toasts?.Dispose();
         _focusWatcher?.Dispose();
         _tray?.Dispose();
-        _setup?.Close();
+        _setup?.CloseWithoutAsking();
         _window?.Close();
         _settings?.Dispose();
         if (_hub is not null)
