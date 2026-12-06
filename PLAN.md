@@ -325,7 +325,7 @@ A welcome for someone who just installed the app, in **its own window**: about 6
 4. **Keyboard shortcut:** the control shared with the General settings page (§4.7): on or off, the keys, and a warning when it doesn't work. Pressing it there opens the session list, as a try.
 5. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
 6. **Notifications:** the **three switches** (needs you, errors, long turns), a *Send a test notification* button, and a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
-7. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it. The text names the shortcut while it works.
+7. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it. The text names the shortcut while it works. A closing **Tips** section suggests choosing what each session shows (Settings, Session list).
 
 When it appears: on launch while `setupCompleted` (a number, so a later version can show only new steps) is missing or older. Finish saves it; **closing it midway asks to confirm, then quits Claude Tray; the setup shows again at the next launch** (*Run setup again* just closes). Existing users (a settings file without the value, hooks installed) are marked done quietly and **never see it**. *Run setup again* in About opens it on demand.
 

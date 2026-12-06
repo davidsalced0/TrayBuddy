@@ -137,6 +137,21 @@
                         Margin="0,16,0,0"
                         Style="{StaticResource Note}"
                         Text="Everything you chose here can be changed later in Settings: click the icon, then the gear at the bottom." />
+
+                    <TextBlock
+                        Text="TIPS"
+                        Margin="2,24,0,6"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        CharacterSpacing="60"
+                        AutomationProperties.HeadingLevel="Level2" />
+                    <StackPanel Spacing="3">
+                        <toolkit:SettingsCard Header="Choose what each session shows" Description="Git branch, uncommitted changes, memory, timers and more. Turn each on or off in Settings, under Session list.">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8FD;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                        </toolkit:SettingsCard>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </ScrollViewer>
