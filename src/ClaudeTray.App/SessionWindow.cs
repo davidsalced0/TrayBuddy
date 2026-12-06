@@ -53,6 +53,7 @@ internal sealed class SessionWindow : Window
     private int _switch; // numbers those changes, so that a newer one, or hiding, ends the older
     private PointInt32 _anchor;
     private PointInt32? _nextAnchor; // where the next opening goes when not at the mouse pointer
+    private bool _openedByShortcut;
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
     public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup, HotkeyService hotkeys)
@@ -127,6 +128,7 @@ internal sealed class SessionWindow : Window
         }
 
         _nextAnchor = anchor;
+        _openedByShortcut = true;
         ShowSessions();
     }
 
@@ -235,6 +237,8 @@ internal sealed class SessionWindow : Window
             return;
         }
 
+        var keyboard = _openedByShortcut;
+        _openedByShortcut = false;
         if (_inSettings)
         {
             _settingsHost.FocusDefault();
@@ -242,6 +246,10 @@ internal sealed class SessionWindow : Window
         else
         {
             GrowToFitContent();
+
+            // Gives the keyboard to the first session, so Esc and the arrows work at once. Opened by
+            // the shortcut, its focus rectangle shows: the keys were pressed in another app.
+            _panel.FocusDefault(keyboard);
         }
     });
 
@@ -349,7 +357,19 @@ internal sealed class SessionWindow : Window
         Place();
     }
 
-    private void Refresh() => _viewModel.Refresh(_hub.Tracker, _hook, _probe, _settings.Current, DateTimeOffset.Now);
+    /// <summary>
+    /// Updates the rows. A row that moves is made again, which loses the keyboard focus: it goes
+    /// back to the same session.
+    /// </summary>
+    private void Refresh()
+    {
+        var focused = IsOpen ? _panel.FocusedSessionId() : null;
+        _viewModel.Refresh(_hub.Tracker, _hook, _probe, _settings.Current, DateTimeOffset.Now);
+        if (focused is not null)
+        {
+            _panel.KeepFocusOn(focused);
+        }
+    }
 
     /// <summary>Every second: the timers tick and memory is measured again (real time). Every few seconds the window is re-fitted.</summary>
     private void OnClockTick()
