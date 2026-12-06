@@ -60,13 +60,15 @@ public partial class App : Application
         _settings = new SettingsService(ui);
         ApplyRetention();
         _settings.Changed += (_, _) => ApplyRetention();
+        var startup = new StartupService();
+        startup.Refresh();
         var actions = new SessionActions(_hub, _hook, _settings);
         actions.ExitRequested += (_, _) => ExitApp();
 
-        _window = new SessionWindow(_hub, _hook, actions, _settings);
+        _window = new SessionWindow(_hub, _hook, actions, _settings, startup);
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
-        _tray = new TrayIconService(_hub, _hook, _settings, actions, _window.Toggle);
+        _tray = new TrayIconService(_hub, _hook, _settings, startup, actions, _window.Toggle);
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
         _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
@@ -74,7 +76,12 @@ public partial class App : Application
         _hook.Refresh();
         _hookTimer = ui.CreateTimer();
         _hookTimer.Interval = TimeSpan.FromSeconds(60);
-        _hookTimer.Tick += (_, _) => _hook.Refresh();
+        _hookTimer.Tick += (_, _) =>
+        {
+            // Both can change outside the app: Claude Code's settings, and Task Manager's startup apps.
+            _hook.Refresh();
+            startup.Refresh();
+        };
         _hookTimer.Start();
 
         _hub.Start();

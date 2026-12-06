@@ -37,7 +37,7 @@ internal sealed class TrayIconService : IDisposable
     private bool _currentAnimated;
     private int _frame;
 
-    public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, SessionActions actions, Action toggleWindow)
+    public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, StartupService startup, SessionActions actions, Action toggleWindow)
     {
         _hub = hub;
         _hookStatus = hookStatus;
@@ -74,10 +74,20 @@ internal sealed class TrayIconService : IDisposable
         _dndExpiry.IsRepeating = false;
         _dndExpiry.Tick += (_, _) => Refresh();
 
+        // The item flips its own check when clicked; the service's state then sets it right.
+        var startWithWindows = new ToggleMenuFlyoutItem { Text = "Start with Windows", IsChecked = startup.IsEnabled };
+        startWithWindows.Command = new RelayCommand(() =>
+        {
+            startup.SetEnabled(!startup.IsEnabled);
+            startWithWindows.IsChecked = startup.IsEnabled; // also when the change failed
+        });
+        startup.Changed += (_, _) => startWithWindows.IsChecked = startup.IsEnabled;
+
         var menu = new MenuFlyout();
         menu.Items.Add(_showAll);
         menu.Items.Add(_dnd);
         menu.Items.Add(_hookItem);
+        menu.Items.Add(startWithWindows);
         menu.Items.Add(new MenuFlyoutItem { Text = "Settings…", Command = new RelayCommand(actions.OpenSettings) });
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(new MenuFlyoutItem { Text = "Exit", Command = new RelayCommand(actions.RequestExit) });

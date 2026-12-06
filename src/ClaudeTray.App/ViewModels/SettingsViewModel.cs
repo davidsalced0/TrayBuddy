@@ -14,8 +14,14 @@ namespace ClaudeTray.App.ViewModels;
 internal sealed class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
+    private readonly StartupService _startup;
 
-    public SettingsViewModel(SettingsService settings) => _settings = settings;
+    public SettingsViewModel(SettingsService settings, StartupService startup)
+    {
+        _settings = settings;
+        _startup = startup;
+        _startup.Changed += (_, _) => OnPropertyChanged(nameof(StartWithWindows));
+    }
 
     private AppSettings S => _settings.Current;
 
@@ -107,10 +113,29 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s with { ConfirmExit = value }); }
 
+    /// <summary>Kept in the registry, not the settings file (<see cref="StartupService"/>).</summary>
+    public bool StartWithWindows
+    {
+        get => _startup.IsEnabled;
+        set
+        {
+            if (value != _startup.IsEnabled)
+            {
+                _startup.SetEnabled(value);
+                OnPropertyChanged(); // puts the switch back if the change failed
+            }
+        }
+    }
+
     public static string Version =>
         typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
 
-    public void Refresh() => OnPropertyChanged(string.Empty);
+    /// <summary>Also reads the startup entry again, which Task Manager may have changed.</summary>
+    public void Refresh()
+    {
+        _startup.Refresh();
+        OnPropertyChanged(string.Empty);
+    }
 
     public void RefreshDoNotDisturb() => OnPropertyChanged(nameof(DoNotDisturbText));
 

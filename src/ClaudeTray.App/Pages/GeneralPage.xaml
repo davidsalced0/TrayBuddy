@@ -14,6 +14,9 @@
     </UserControl.Resources>
 
     <StackPanel Spacing="3">
+        <toolkit:SettingsCard Header="Start with Windows" Description="Open in the tray when you sign in">
+            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
+        </toolkit:SettingsCard>
         <toolkit:SettingsCard Header="Keep ended sessions (seconds)" Description="0 removes them at once">
             <toolkit:SettingsCard.Resources>
                 <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>

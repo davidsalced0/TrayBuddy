@@ -22,11 +22,11 @@ internal sealed partial class SettingsHost : UserControl
     private ILivePinned? _live; // the shown page's moving part, if it has one
     private bool _onScreen;
 
-    public SettingsHost(SessionActions actions, SettingsService settings)
+    public SettingsHost(SessionActions actions, SettingsService settings, StartupService startup)
     {
         _actions = actions;
         _settings = settings;
-        _viewModel = new SettingsViewModel(settings);
+        _viewModel = new SettingsViewModel(settings, startup);
         InitializeComponent();
 
         _pages[SettingsPage.Home] = _home;

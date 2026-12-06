@@ -28,7 +28,7 @@ internal sealed class SettingsWindow : Window
     public SettingsWindow(SessionActions actions, SettingsService settings)
     {
         _settings = settings;
-        _viewModel = new SettingsViewModel(settings);
+        _viewModel = new SettingsViewModel(settings, new StartupService());
         _panel = new SettingsPanel(_viewModel, actions, settings);
 
         Title = "Claude Tray settings";
