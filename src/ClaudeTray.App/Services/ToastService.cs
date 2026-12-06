@@ -82,30 +82,7 @@ internal sealed class ToastService : IDisposable
     }
 
     /// <summary>Shows a notification that only says notifications work (the setup's test button).</summary>
-    public void ShowTest()
-    {
-        if (_manager is null)
-        {
-            return;
-        }
-
-        try
-        {
-            var notification = new AppNotificationBuilder()
-                .AddText("Notifications are on")
-                .AddText("Claude Tray will tell you here when a session needs you.")
-                .BuildNotification();
-            notification.Tag = "test";
-            notification.Group = "setup";
-            notification.ExpiresOnReboot = true;
-            _manager.Show(notification);
-            AppLog.Info("Showed a test notification");
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Cannot show the test notification", ex);
-        }
-    }
+    public void ShowTest() => ShowMessage("Notifications are on", "Claude Tray will tell you here when a session needs you.");
 
     /// <summary>The session whose notification started this process, if a click on one did.</summary>
     public static string? LaunchSessionId()
