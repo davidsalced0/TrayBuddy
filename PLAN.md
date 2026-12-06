@@ -312,6 +312,20 @@ Keys (camelCase; booleans are `true` by default unless noted):
 - Start with Windows is **not** in this file: the registry holds it (§4.3), so a change made in Task Manager shows up in the app too.
 - Numbers outside their range are clamped.
 
+### 4.6 First-run setup (agreed 2026-12-06, not built yet)
+A welcome for someone who just installed the app, in **its own window**: about 640 × 560, centered, Mica, a title bar with the app icon, listed in the taskbar and Alt+Tab. It reuses the settings cards and the tray icon preview. **Step by step**, with Back and Next; every choice saves at once, as in the settings.
+
+1. **Welcome:** the app icon and one sentence on what the app does.
+2. **Connect to Claude Code:** the hook control shared with the settings' *Claude Code hooks* page (§5). It says what it changes (entries added to `~/.claude/settings.json`, a backup first, the user's other hooks left alone), shows the state (not installed, installed, needs repair) and installs or repairs. Sessions that are already open may need a restart to be tracked (to check in the Claude Code docs). *Skip for now* is allowed, with a warning.
+3. **Start with Windows:** one switch, **on** by default.
+4. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
+5. **Notifications:** the **three switches** (needs you, errors, long turns), a *Send a test notification* button, and a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
+6. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it, another opens the session window.
+
+When it appears: on launch while `setupCompleted` (a number, so a later version can show only new steps) is missing or older. Finish saves it; **closing midway shows the setup again at the next launch**. Existing users (a settings file without the value, hooks installed) are marked done quietly and **never see it**. *Run setup again* in About opens it on demand.
+
+Build order: Start with Windows ✅ → deploying the hook exe from the app's folder + the *Claude Code hooks* settings page (install, repair, remove) → the setup window → the first-run check and *Run setup again*.
+
 ---
 
 ## 5. Hook installation
