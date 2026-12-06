@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="ClaudeTray.App.Pages.ShortcutDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ClaudeTray.App"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    Title="Press a new shortcut"
+    PrimaryButtonText="Save"
+    SecondaryButtonText="Use default"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False">
+
+    <StackPanel Spacing="16" MinWidth="280">
+        <TextBlock
+            TextWrapping="Wrap"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Text="Hold two or more of Ctrl, Alt, Shift and Win, then press a letter, a digit or a function key." />
+        <!-- Live region: a screen reader reads the keys as they are pressed. -->
+        <local:KeyCaps
+            x:Name="Caps"
+            MinHeight="36"
+            HorizontalAlignment="Center"
+            FontSize="18"
+            AutomationProperties.LiveSetting="Polite" />
+        <InfoBar x:Name="Verdict" IsClosable="False" IsOpen="True" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+</ContentDialog>
