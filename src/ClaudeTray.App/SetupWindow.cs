@@ -24,22 +24,25 @@ internal sealed class SetupWindow : Window
     private readonly SettingsService _settings;
     private readonly SettingsViewModel _settingsViewModel;
     private readonly HookViewModel _hookViewModel;
+    private readonly ShortcutViewModel _shortcutViewModel;
     private readonly SetupView _view;
     private bool _closeConfirmed;
     private bool _asking;
 
-    public SetupWindow(SettingsService settings, StartupService startup, HookStatusService hook, ToastService toasts, bool firstRun)
+    public SetupWindow(SettingsService settings, StartupService startup, HookStatusService hook, HotkeyService hotkeys, ToastService toasts, bool firstRun)
     {
         _settings = settings;
         _settingsViewModel = new SettingsViewModel(settings, startup);
         _hookViewModel = new HookViewModel(hook);
-        _view = new SetupView(_settingsViewModel, _hookViewModel, toasts, firstRun);
+        _shortcutViewModel = new ShortcutViewModel(settings, hotkeys);
+        _view = new SetupView(_settingsViewModel, _hookViewModel, _shortcutViewModel, toasts, firstRun);
         FirstRun = firstRun;
         _view.Finished += (_, _) =>
         {
             Finished = true;
             Close();
         };
+        _view.CloseRequested += (_, _) => Close(); // Esc: asks first, like the close button
         AppWindow.Closing += OnClosing;
 
         Title = "Claude Tray setup";
@@ -66,6 +69,7 @@ internal sealed class SetupWindow : Window
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // a static event: it would keep us alive
             _view.Detach();
             _hookViewModel.Detach();
+            _shortcutViewModel.Detach();
             _settingsViewModel.Detach();
         };
     }
@@ -95,7 +99,8 @@ internal sealed class SetupWindow : Window
         }
 
         args.Cancel = true;
-        if (_asking || _view.XamlRoot is null)
+        // Only one dialog at a time: with the shortcut dialog open, the window stays.
+        if (_asking || _view.XamlRoot is null || OpenPopups.TakeEscape(_view.XamlRoot))
         {
             return;
         }

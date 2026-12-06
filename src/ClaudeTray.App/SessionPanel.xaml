@@ -57,6 +57,7 @@
     <Grid x:Name="Root" XYFocusKeyboardNavigation="Enabled" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
+            <!-- Ctrl+, : the usual shortcut for an app's settings. Added in code: XAML can't name the comma key. -->
         </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -116,7 +117,11 @@
                     HorizontalAlignment="Center"
                     Margin="0,28,0,32"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <!-- One Tab stop for all the sessions; the arrows, Home and End move between them. -->
                 <ItemsControl
+                    x:Name="SessionList"
+                    TabFocusNavigation="Once"
+                    KeyDown="OnListKeyDown"
                     ItemsSource="{x:Bind ViewModel.Groups}"
                     ItemTemplate="{StaticResource SessionGroupTemplate}" />
             </StackPanel>
@@ -145,6 +150,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button
+                        x:Name="SettingsButton"
                         Background="Transparent"
                         BorderThickness="0"
                         Click="OnSettingsClick"

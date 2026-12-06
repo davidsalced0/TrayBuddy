@@ -18,21 +18,27 @@ internal sealed partial class SettingsHost : UserControl
     private readonly SettingsService _settings;
     private readonly SettingsViewModel _viewModel;
     private readonly HookStatusService _hook;
+    private readonly HotkeyService _hotkeys;
     private readonly SettingsHomePage _home = new();
     private readonly Dictionary<SettingsPage, UIElement> _pages = [];
     private ILivePinned? _live; // the shown page's moving part, if it has one
     private bool _onScreen;
 
-    public SettingsHost(SessionActions actions, SettingsService settings, StartupService startup, HookStatusService hook)
+    public SettingsHost(SessionActions actions, SettingsService settings, StartupService startup, HookStatusService hook, HotkeyService hotkeys)
     {
         _actions = actions;
         _settings = settings;
         _hook = hook;
+        _hotkeys = hotkeys;
         _viewModel = new SettingsViewModel(settings, startup);
         InitializeComponent();
 
         _pages[SettingsPage.Home] = _home;
-        _home.PageRequested += (_, page) => Navigate(page, forward: true);
+        _home.PageRequested += (_, page) =>
+        {
+            Navigate(page, forward: true);
+            FocusLater(); // the card that opened it is gone with the home
+        };
         settings.Changed += (_, _) => _viewModel.Refresh();
         Navigate(SettingsPage.Home, forward: null);
     }
@@ -97,7 +103,16 @@ internal sealed partial class SettingsHost : UserControl
     }
 
     /// <summary>Gives the view the keyboard, once it is on screen.</summary>
-    public void FocusDefault() => BackButton.Focus(FocusState.Programmatic);
+    public void FocusDefault()
+    {
+        // The page's first control, so Tab and the arrows start where the settings are; Back is one Shift+Tab away.
+        if (FocusManager.FindFirstFocusableElement(PageContent) is UIElement first && first.Focus(FocusState.Programmatic))
+        {
+            return;
+        }
+
+        BackButton.Focus(FocusState.Programmatic);
+    }
 
     /// <summary>"Do not disturb" runs out on its own.</summary>
     public void Tick() => _viewModel.RefreshDoNotDisturb();
@@ -117,10 +132,24 @@ internal sealed partial class SettingsHost : UserControl
         }
     }
 
+    /// <summary>Focuses the page once it is laid out, unless it is off screen.</summary>
+    private void FocusLater() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (_onScreen)
+        {
+            FocusDefault();
+        }
+    });
+
     private void OnBackClick(object sender, RoutedEventArgs e) => GoBack();
 
     private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return; // Esc belongs to the open dialog, menu or list
+        }
+
         args.Handled = true;
         GoBack();
     }
@@ -132,7 +161,7 @@ internal sealed partial class SettingsHost : UserControl
         SettingsPage.Clicking => new ClickingPage(_viewModel),
         SettingsPage.Notifications => new NotificationsPage(_viewModel, _actions),
         SettingsPage.Hooks => new HooksPage(new HookViewModel(_hook)),
-        SettingsPage.General => new GeneralPage(_viewModel),
+        SettingsPage.General => new GeneralPage(_viewModel, new ShortcutViewModel(_settings, _hotkeys)),
         SettingsPage.About => new AboutPage(_settings, _actions),
         _ => throw new ArgumentOutOfRangeException(nameof(page)),
     };

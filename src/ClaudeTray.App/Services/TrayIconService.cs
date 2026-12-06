@@ -36,8 +36,9 @@ internal sealed class TrayIconService : IDisposable
     private TrayIconStyle _currentStyle;
     private bool _currentAnimated;
     private int _frame;
+    private long _lastKeyboardSelect = -1000;
 
-    public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, StartupService startup, SessionActions actions, Action toggleWindow)
+    public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, StartupService startup, HotkeyService hotkeys, SessionActions actions, Action toggleWindow)
     {
         _hub = hub;
         _hookStatus = hookStatus;
@@ -83,7 +84,16 @@ internal sealed class TrayIconService : IDisposable
         });
         startup.Changed += (_, _) => startWithWindows.IsChecked = startup.IsEnabled;
 
+        // Also the way in from the keyboard: Win+B, the arrows to the icon, Shift+F10.
+        // A tab before the shortcut puts it at the right of the native menu, as accelerators are.
+        var open = new MenuFlyoutItem { Command = new RelayCommand(toggleWindow) };
+        void ShowShortcut() => open.Text = hotkeys.ActiveText is { } keys ? $"Open sessions\t{keys}" : "Open sessions";
+        ShowShortcut();
+        hotkeys.Changed += (_, _) => ShowShortcut();
+
         var menu = new MenuFlyout();
+        menu.Items.Add(open);
+        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(_showAll);
         menu.Items.Add(_dnd);
         menu.Items.Add(_hookItem);
@@ -103,12 +113,33 @@ internal sealed class TrayIconService : IDisposable
         Refresh();
         RefreshHookItem();
         _taskbarIcon.ForceCreate(enablesEfficiencyMode: false);
+
+        // Win+B, the arrows to the icon, then Enter or Space: the library only reports it.
+        _taskbarIcon.TrayIcon.MessageWindow.KeyboardEventReceived += (_, args) =>
+        {
+            // Only KeySelect: Windows also reports a plain left click as Select, which the click command already handles.
+            // Windows can report one Enter twice; a second one right after would close the window again.
+            var now = Environment.TickCount64;
+            if (args.KeyboardEvent == H.NotifyIcon.Core.KeyboardEvent.KeySelect
+                && now - _lastKeyboardSelect > 300)
+            {
+                _lastKeyboardSelect = now;
+                _ui.TryEnqueue(() => KeyboardSelected?.Invoke(this, EventArgs.Empty));
+            }
+        };
         _hub.Changed += (_, _) => Refresh();
         _settings.Changed += (_, _) => Refresh();
         _hookStatus.Changed += (_, _) => RefreshHookItem();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
+
+    /// <summary>The icon was chosen with the keyboard (Enter or Space after Win+B).</summary>
+    public event EventHandler? KeyboardSelected;
+
+    /// <summary>Where the icon is on screen (or the notification area, if it's hidden); null without a taskbar.</summary>
+    public Windows.Graphics.PointInt32? IconLocation() =>
+        Interop.TrayIconLocator.Find(_taskbarIcon.TrayIcon.WindowHandle, _taskbarIcon.TrayIcon.Id);
 
     public void Dispose()
     {

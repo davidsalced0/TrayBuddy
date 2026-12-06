@@ -69,6 +69,14 @@ public sealed record AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<RowClickAction>))]
     public RowClickAction RowClickAction { get; set; } = RowClickAction.Tab;
 
+    // --- Keyboard shortcut (PLAN.md §4.7) ---
+
+    /// <summary>A system-wide shortcut opens and hides the session list.</summary>
+    public bool ShortcutEnabled { get; set; } = true;
+
+    /// <summary>The shortcut, written as "Ctrl+Alt+Shift+K" (see <see cref="Hotkey"/>).</summary>
+    public string Shortcut { get; set; } = Hotkey.Default.ToString();
+
     // --- Tray icon ---
 
     /// <summary>How the tray icon draws the states.</summary>

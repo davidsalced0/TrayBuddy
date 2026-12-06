@@ -52,9 +52,11 @@ internal sealed class SessionWindow : Window
     private bool? _switchingTo; // the view the open window is changing to, while it does
     private int _switch; // numbers those changes, so that a newer one, or hiding, ends the older
     private PointInt32 _anchor;
+    private PointInt32? _nextAnchor; // where the next opening goes when not at the mouse pointer
+    private bool _openedByKeyboard;
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
-    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup)
+    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup, HotkeyService hotkeys)
     {
         _hub = hub;
         _hook = hook;
@@ -64,7 +66,7 @@ internal sealed class SessionWindow : Window
 
         Title = "Claude Code sessions";
         SystemBackdrop = new DesktopAcrylicBackdrop();
-        _settingsHost = new SettingsHost(actions, settings, startup, hook) { Visibility = Visibility.Collapsed };
+        _settingsHost = new SettingsHost(actions, settings, startup, hook, hotkeys) { Visibility = Visibility.Collapsed };
         _settingsHost.Closed += (_, _) => SwitchView(settings: false);
         _root.Children.Add(_panel);
         _root.Children.Add(_settingsHost);
@@ -112,6 +114,23 @@ internal sealed class SessionWindow : Window
         }
     }
 
+    /// <summary>
+    /// From the keyboard (the shortcut, or Enter on the tray icon): opens the sessions at
+    /// <paramref name="anchor"/> (the tray icon) with the first row focused, or hides the window if it
+    /// is open. No reopen guard: the keyboard does not take the focus away first.
+    /// </summary>
+    public void ToggleFromKeyboard(PointInt32? anchor)
+    {
+        if (IsOpen)
+        {
+            Hide();
+            return;
+        }
+
+        _nextAnchor = anchor;
+        _openedByKeyboard = true;
+        ShowSessions();
+    }
 
     /// <summary>Opens, or switches, to the sessions.</summary>
     public void ShowSessions()
@@ -218,6 +237,8 @@ internal sealed class SessionWindow : Window
             return;
         }
 
+        var keyboard = _openedByKeyboard;
+        _openedByKeyboard = false;
         if (_inSettings)
         {
             _settingsHost.FocusDefault();
@@ -225,6 +246,10 @@ internal sealed class SessionWindow : Window
         else
         {
             GrowToFitContent();
+
+            // Gives the keyboard to the first session, so Esc and the arrows work at once. Opened by
+            // the shortcut, its focus rectangle shows: the keys were pressed in another app.
+            _panel.FocusDefault(keyboard);
         }
     });
 
@@ -236,8 +261,17 @@ internal sealed class SessionWindow : Window
             return;
         }
 
-        NativeMethods.GetCursorPos(out var cursor);
-        _anchor = new PointInt32(cursor.X, cursor.Y);
+        if (_nextAnchor is { } anchor)
+        {
+            _anchor = anchor;
+        }
+        else
+        {
+            NativeMethods.GetCursorPos(out var cursor);
+            _anchor = new PointInt32(cursor.X, cursor.Y);
+        }
+
+        _nextAnchor = null;
 
         _hook.Refresh();
         SampleMemory();
@@ -278,6 +312,7 @@ internal sealed class SessionWindow : Window
             return;
         }
         IsOpen = false;
+        OpenPopups.CloseDialogs(Content.XamlRoot);
         SetView(_switchingTo ?? _inSettings); // a view change under way ends here, fully shown
         _settingsHost.OnScreen = false;
         _clock.Stop();
@@ -323,7 +358,19 @@ internal sealed class SessionWindow : Window
         Place();
     }
 
-    private void Refresh() => _viewModel.Refresh(_hub.Tracker, _hook, _probe, _settings.Current, DateTimeOffset.Now);
+    /// <summary>
+    /// Updates the rows. A row that moves is made again, which loses the keyboard focus: it goes
+    /// back to the same session.
+    /// </summary>
+    private void Refresh()
+    {
+        var focused = IsOpen ? _panel.FocusedSessionId() : null;
+        _viewModel.Refresh(_hub.Tracker, _hook, _probe, _settings.Current, DateTimeOffset.Now);
+        if (focused is not null)
+        {
+            _panel.KeepFocusOn(focused);
+        }
+    }
 
     /// <summary>Every second: the timers tick and memory is measured again (real time). Every few seconds the window is re-fitted.</summary>
     private void OnClockTick()

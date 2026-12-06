@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.System;
 
 namespace ClaudeTray.App;
 
@@ -19,6 +21,87 @@ internal sealed partial class SessionPanel : UserControl
         _actions = actions;
         _settings = settings;
         InitializeComponent();
+
+        var openSettings = new KeyboardAccelerator { Key = (VirtualKey)0xBC, Modifiers = VirtualKeyModifiers.Control }; // VK_OEM_COMMA
+        openSettings.Invoked += (_, args) =>
+        {
+            args.Handled = true;
+            _actions.OpenSettings();
+        };
+        Root.KeyboardAccelerators.Add(openSettings);
+    }
+
+    /// <summary>
+    /// Gives the keyboard to the first session (the Settings button when there are none).
+    /// <paramref name="keyboard"/> shows the focus rectangle even if the mouse was used last.
+    /// </summary>
+    public void FocusDefault(bool keyboard)
+    {
+        var state = keyboard ? FocusState.Keyboard : FocusState.Programmatic;
+        if (Rows().FirstOrDefault() is { } first)
+        {
+            first.Focus(state);
+        }
+        else
+        {
+            SettingsButton.Focus(state);
+        }
+    }
+
+    /// <summary>The session whose row has the keyboard focus, if one has.</summary>
+    public string? FocusedSessionId() =>
+        XamlRoot is { } root && FocusManager.GetFocusedElement(root) is Button { Tag: SessionItemViewModel item } ? item.SessionId : null;
+
+    /// <summary>After the rows changed: puts the focus back on the session that had it, if its row was made again.</summary>
+    public void KeepFocusOn(string sessionId)
+    {
+        if (FocusedSessionId() == sessionId)
+        {
+            return;
+        }
+
+        UpdateLayout(); // realizes the new rows
+        var row = Rows().FirstOrDefault(r => Item(r)?.SessionId == sessionId);
+        if (row is not null)
+        {
+            row.Focus(FocusState.Programmatic);
+        }
+        else
+        {
+            FocusDefault(keyboard: false); // the session is gone from the list
+        }
+    }
+
+    /// <summary>The session rows, top to bottom.</summary>
+    private IEnumerable<Button> Rows() => Descendants(SessionList).OfType<Button>().Where(b => b.Tag is SessionItemViewModel);
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var grandchild in Descendants(child))
+            {
+                yield return grandchild;
+            }
+        }
+    }
+
+    private void OnListKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        var row = e.Key switch
+        {
+            VirtualKey.Home => Rows().FirstOrDefault(),
+            VirtualKey.End => Rows().LastOrDefault(),
+            _ => null,
+        };
+        if (row is not null)
+        {
+            row.Focus(FocusState.Keyboard);
+            e.Handled = true;
+        }
     }
 
     public SessionListViewModel ViewModel { get; }
@@ -75,6 +158,11 @@ internal sealed partial class SessionPanel : UserControl
 
     private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return; // Esc closes the open menu first
+        }
+
         args.Handled = true;
         _actions.RequestClose();
     }

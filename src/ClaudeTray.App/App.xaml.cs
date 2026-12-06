@@ -31,6 +31,7 @@ public partial class App : Application
     private TerminalFocusWatcher? _focusWatcher;
     private StartupService? _startup;
     private SetupWindow? _setup;
+    private HotkeyService? _hotkeys;
     private bool _exiting;
 
     public App()
@@ -75,10 +76,13 @@ public partial class App : Application
         actions.ExitRequested += (_, _) => ExitApp();
         actions.SetupRequested += (_, _) => ShowSetup(firstRun: false);
 
-        _window = new SessionWindow(_hub, _hook, actions, _settings, startup);
+        _hotkeys = new HotkeyService(_settings);
+        _window = new SessionWindow(_hub, _hook, actions, _settings, startup, _hotkeys);
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
-        _tray = new TrayIconService(_hub, _hook, _settings, startup, actions, _window.Toggle);
+        _tray = new TrayIconService(_hub, _hook, _settings, startup, _hotkeys, actions, _window.Toggle);
+        _hotkeys.Pressed += (_, _) => _window.ToggleFromKeyboard(_tray.IconLocation());
+        _tray.KeyboardSelected += (_, _) => _window.ToggleFromKeyboard(_tray.IconLocation());
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
         actions.MessageRequested += (_, result) => _toasts.ShowMessage(result.Title, result.Message);
@@ -93,6 +97,7 @@ public partial class App : Application
             // Both can change outside the app: Claude Code's settings, and Task Manager's startup apps.
             _hook.Refresh();
             startup.Refresh();
+            _hotkeys.Retry(); // the app that had the shortcut may have let go of it
         };
         _hookTimer.Start();
 
@@ -139,7 +144,7 @@ public partial class App : Application
             return;
         }
 
-        var setup = _setup = new SetupWindow(_settings!, _startup!, _hook!, _toasts!, firstRun);
+        var setup = _setup = new SetupWindow(_settings!, _startup!, _hook!, _hotkeys!, _toasts!, firstRun);
         setup.Closed += (_, _) =>
         {
             if (setup.Finished)
@@ -205,6 +210,7 @@ public partial class App : Application
         _toasts?.Dispose();
         _focusWatcher?.Dispose();
         _tray?.Dispose();
+        _hotkeys?.Dispose();
         _setup?.CloseWithoutAsking();
         _window?.Close();
         _settings?.Dispose();

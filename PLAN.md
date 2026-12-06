@@ -232,7 +232,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Created once, then shown and hidden (opens instantly, keeps scroll position). It always opens on the sessions, even when it was closed from the settings.
 - **Updates live** while open. Elapsed times tick every second, only while it's visible.
 - **Opening it changes no state.** Done rows stay green until you click them.
-- Keyboard: arrow keys move between rows, Enter acts like a click, Esc closes. Rows have screen-reader names, which include their details in words.
+- Keyboard (§4.7): the **shortcut** (Ctrl+Alt+Shift+K by default) or Enter on the tray icon opens it at the icon and hides it again. The first session has the focus when it opens. The list is one Tab stop: the arrow keys, Home and End move between rows, Enter acts like a click, Shift+F10 opens a row's menu, Ctrl+, opens the settings and Esc closes. Rows have screen-reader names, which include their details in words.
 
 #### Content
 - **Header:** "Claude Code" and the same summary as the tooltip.
@@ -266,6 +266,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Core additions: "Finished in …" text from `LastTurnDuration`, duplicate-name disambiguation, group labels for `StatusCategory`, details marked with their kind (`DetailKind`) and described in words, and a made-up session for the settings preview (`SampleSession`).
 
 ### 4.3 Right-click menu (commands only)
+- Open sessions, with the shortcut beside it while it works (§4.7). It is also the way in for the keyboard: Win+B, the arrows to the icon, Shift+F10.
 - Show headless and editor sessions ✔ (exists since Phase 2)
 - Install / Repair hooks (label shows the current state)
 - Do not disturb ✔ (submenu: Off / 30 min / 1 h / until tomorrow 08:00), from Phase 5. The end time is saved as `doNotDisturbUntil`, so it survives a restart; the submenu title and the tooltip show it. Muted toasts are dropped, not queued.
@@ -293,7 +294,7 @@ The settings are a view of the session window (§4.2), opened with its ⚙ or th
 | Clicking a session | `rowClickAction`, `markSeenOnTerminalFocus` |
 | Notifications | The notification settings and Do not disturb |
 | Claude Code hooks | Install, repair or remove the hook (§5) |
-| General | Start with Windows, `endedRetentionSeconds`, `confirmExit` |
+| General | Start with Windows, the keyboard shortcut (§4.7), `endedRetentionSeconds`, `confirmExit` |
 | About | Version and links to the app's files; *Run setup again* (§4.6) |
 
 A header holds a square back button (40 × 40) and the page's title, centered on its capitals so it lines up with the arrow. The back arrow, Esc and Alt+← go up one level: page → home → sessions. A page's preview stays between the header and the settings, which scroll beneath it; one that moves (the tray icon's) only does so while it is on screen (`ILivePinned`).
@@ -310,6 +311,7 @@ Keys (camelCase; booleans are `true` by default unless noted):
 - `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
 - `trayIconStyle` (`buddy` / `simple`; the old name `dynamic` still reads as `buddy`): how the tray icon draws the states (§4.1)
 - `animateIcon`: animate the tray icon (§3.4)
+- `shortcutEnabled`, `shortcut` (`"Ctrl+Alt+Shift+K"`): the system-wide shortcut that opens and hides the session list (§4.7)
 - `setupCompleted`: the version of the first-run setup that was finished; 0 while it was started but not finished; missing in files from before the setup (§4.6)
 - Start with Windows is **not** in this file: the registry holds it (§4.3), so a change made in Task Manager shows up in the app too.
 - Numbers outside their range are clamped.
@@ -320,15 +322,32 @@ A welcome for someone who just installed the app, in **its own window**: about 6
 1. **Welcome:** the app icon and one sentence on what the app does.
 2. **Connect to Claude Code:** the hook control shared with the settings' *Claude Code hooks* page (§5). It says what it changes (entries added to `~/.claude/settings.json`, a backup first, the user's other hooks left alone), shows the state (not installed, installed, needs repair) and installs or repairs. Claude Code reads its hooks when a session starts (found live, 2026-12-06), so after installing it tells the user to restart the sessions already open. *Skip for now* is allowed, with a warning.
 3. **Start with Windows:** one switch, **on** by default.
-4. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
-5. **Notifications:** the **three switches** (needs you, errors, long turns), a *Send a test notification* button, and a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
-6. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it, another opens the session window.
+4. **Keyboard shortcut:** the control shared with the General settings page (§4.7): on or off, the keys, and a warning when it doesn't work. Pressing it there opens the session list, as a try.
+5. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
+6. **Notifications:** the **three switches** (needs you, errors, long turns), a *Send a test notification* button, and a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
+7. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it. The text names the shortcut while it works.
 
 When it appears: on launch while `setupCompleted` (a number, so a later version can show only new steps) is missing or older. Finish saves it; **closing it midway asks to confirm, then quits Claude Tray; the setup shows again at the next launch** (*Run setup again* just closes). Existing users (a settings file without the value, hooks installed) are marked done quietly and **never see it**. *Run setup again* in About opens it on demand.
 
 Built as `SetupWindow` + `SetupView`; the decision is `FirstRunSetup.Decide` in Core (`setupCompleted`: null in older files, 0 while started, then the setup's version). On a first run Start with Windows is turned on as its step shows (not with *Run setup again*). Otherwise closing a window never ends the app (`DispatcherShutdownMode.OnExplicitShutdown`), and starting it again while the setup is open brings the setup back. Finish closes the window; there is no button to open the session window from it, since that window is placed by the mouse near the tray.
 
 Build order: Start with Windows ✅ → deploying the hook exe from the app's folder + the *Claude Code hooks* settings page (install, repair, remove) ✅ → the setup window ✅ → the first-run check and *Run setup again* ✅.
+
+### 4.7 Keyboard (agreed, built and checked live 2026-12-06)
+**The shortcut.** A system-wide shortcut opens the session list at the tray icon and hides it again; on by default, **Ctrl+Alt+Shift+K**. Why that one: Win+… shortcuts belong to Windows, which keeps claiming new ones; Ctrl+Shift+… are used by many apps, terminals and editors first, and a global shortcut takes the keys from all of them; Ctrl+Alt+… is AltGr on many keyboards (AltGr+E is €, AltGr+2 is @ on a Spanish one). Three modifiers are rarely bound by apps. It was Ctrl+Alt+Shift+C at first ("C for Claude"), but on the development PC something swallowed that combination before Windows delivered it, while K arrived (found live 2026-12-06).
+- `Hotkey` in Core (tested) reads and writes `"Ctrl+Alt+Shift+K"` and judges a shortcut: **at least two modifiers**; a warning for Ctrl+Alt alone (AltGr) and for the Windows key. Keys: letters, digits, F1–F24, Space and the navigation keys; no punctuation, whose key differs per layout.
+- `HotkeyService` registers it with `RegisterHotKey` on a hidden message-only window (`HotkeyWindow`). If another app has it, the General page warns, the tray menu shows no shortcut, and it is tried again every minute. Windows lets the app that gets a hotkey take the foreground, so the window comes up in front.
+- Registering can succeed and the keys still never arrive, when another program swallows them first (a low-level keyboard hook; seen live with Ctrl+Alt+Shift+C). Only a press tells, so the *Shortcut* card says *Press it once to check that it works* until one arrives, then *Works*.
+- The window opens at the tray icon (`Shell_NotifyIconGetRect`), or at the notification area when the icon is behind the ^ arrow, with the first session focused and its focus rectangle shown.
+- **Changing it:** a key-cap button opens a dialog that records the keys pressed and says at once whether they can be used: *Available*, *Available, with a catch* (the warnings above), *Already in use* (it registers the shortcut for a moment to know), or not allowed. *Use default* puts Ctrl+Alt+Shift+K back. The shortcut is let go of while the dialog is open, so it can be pressed in it. Tab, Enter, Space and Esc on their own still work the dialog.
+- Shown on the General settings page and as a setup step (§4.6).
+
+**Moving around without a mouse.**
+- Tray icon: Win+B, the arrows to it, then Enter or Space opens the session list like the shortcut; Shift+F10 opens its menu, whose first item is *Open sessions*.
+- Session list: see §4.2. A row that moves keeps the focus.
+- Settings: each page gives the focus to its first control (the home to its first section); Esc and Alt+← go back.
+- Setup: Next has the focus on each step; Alt+← goes back; Esc closes, asking first on a first run.
+- Esc, Alt+← and closing leave an open menu, list or dialog alone; it takes the key first. Tooltips don't count.
 
 ---
 
@@ -382,7 +401,7 @@ Example of the result:
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
 | **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Verified live (2026-12-04): closing the terminal window → `SessionEnd(other)` → Ended → removed after ~35 s; killing claude.exe → Unresponsive within 2 s → removed after exactly 2 min; Esc at a permission dialog (denial) and Esc while a tool runs → Idle within ~0.7 s via the transcript. Known gaps found: §2.4 items 6 and 7. |
 | **5. Notifications** ✅ | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (295 tests with the approved-permission fix). Verified live (2026-12-04): a toast 5 s after an unanswered permission; none when it's answered within 5 s, when its terminal is in front, or during DND (and none sent late once DND ends); Done toasts only for turns > 30 s; a toast is replaced or withdrawn when the session moves on; clicking it brings up the terminal and marks the session seen. DND was set through `settings.json`, not the tray menu. |
-| **6. Polish** (in progress) | Hook installer UI ✅ (the Claude Code hooks page, §5), settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows ✅, icon set (light/dark, animation) ✅, app icon ✅, packaging (zip or MSIX). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Also checked (2026-12-04): after closing on a settings page the window reopens on the sessions (reopened by starting the exe again, not with the tray icon), and the settings header at 125 % scale (dark theme). Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark; high contrast; the Simple icons on a light taskbar. Start with Windows checked live (2026-12-06). Not yet checked live either: the Claude Code hooks page (install, repair, remove, the backup link), deploying the hook from the app's folder, and the first-run setup (each step, closing midway, Finish, *Run setup again*, an existing user not seeing it). |
+| **6. Polish** (in progress) | Hook installer UI ✅ (the Claude Code hooks page, §5), settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows ✅, keyboard shortcut and keyboard navigation ✅ (§4.7), icon set (light/dark, animation) ✅, app icon ✅, packaging (zip or MSIX). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Also checked (2026-12-04): after closing on a settings page the window reopens on the sessions (reopened by starting the exe again, not with the tray icon), and the settings header at 125 % scale (dark theme). Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark; high contrast; the Simple icons on a light taskbar. Start with Windows checked live (2026-12-06). Not yet checked live either: the Claude Code hooks page (install, repair, remove, the backup link), deploying the hook from the app's folder, and the first-run setup (each step, closing midway, Finish, *Run setup again*, an existing user not seeing it). Keyboard shortcut and keyboard navigation checked live (2026-12-06): the shortcut opening and hiding the list at the tray icon, Enter and Shift+F10 on the icon, the shortcut in the tray menu, recording a new one, and Tab through the list, Settings and the setup. |
 
 ---
 

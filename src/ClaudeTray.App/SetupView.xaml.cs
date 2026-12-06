@@ -5,17 +5,19 @@ using ClaudeTray.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace ClaudeTray.App;
 
 /// <summary>
 /// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, start with
-/// Windows, tray icon, notifications, all set. Every choice saves at once, as in the settings.
+/// Windows, keyboard shortcut, tray icon, notifications, all set. Every choice saves at once, as in the settings.
 /// </summary>
 internal sealed partial class SetupView : UserControl
 {
     private readonly HookViewModel _hook;
+    private readonly ShortcutViewModel _shortcut;
     private readonly ToastService _toasts;
     private readonly bool _firstRun;
     private readonly TrayPreview _preview;
@@ -25,15 +27,16 @@ internal sealed partial class SetupView : UserControl
     private int _step;
 
     /// <param name="firstRun">The app shows the setup on its own (not "Run setup again"): Start with Windows is turned on for the user to keep or not.</param>
-    public SetupView(SettingsViewModel settings, HookViewModel hook, ToastService toasts, bool firstRun)
+    public SetupView(SettingsViewModel settings, HookViewModel hook, ShortcutViewModel shortcut, ToastService toasts, bool firstRun)
     {
         Settings = settings;
         _hook = hook;
+        _shortcut = shortcut;
         _toasts = toasts;
         _firstRun = firstRun;
         InitializeComponent();
 
-        _steps = [WelcomeStep, HookStep, StartupStep, IconStep, NotificationsStep, DoneStep];
+        _steps = [WelcomeStep, HookStep, StartupStep, ShortcutStep, IconStep, NotificationsStep, DoneStep];
         Pips.NumberOfPages = _steps.Length;
 
         var picture = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png");
@@ -41,6 +44,7 @@ internal sealed partial class SetupView : UserControl
         TitleIcon.Source = new BitmapImage(new Uri(picture)) { DecodePixelWidth = 32 };
 
         HookConnection.Content = new HookConnectionControl(hook);
+        ShortcutHost.Content = new ShortcutControl(shortcut);
         _preview = new TrayPreview(settings);
         IconPreview.Content = _preview;
         _hook.PropertyChanged += OnHookChanged;
@@ -50,6 +54,9 @@ internal sealed partial class SetupView : UserControl
 
     /// <summary>Finish was clicked on the last step.</summary>
     public event EventHandler? Finished;
+
+    /// <summary>Esc was pressed: the window closes, asking first if it has to.</summary>
+    public event EventHandler? CloseRequested;
 
     public SettingsViewModel Settings { get; }
 
@@ -108,6 +115,12 @@ internal sealed partial class SetupView : UserControl
             UpdateNotificationState();
         }
 
+        if (_steps[step] == DoneStep)
+        {
+            var open = _shortcut.Hotkeys.ActiveText is { } keys ? $"Click its icon, or press {keys}, to see your sessions" : "Click its icon to see your sessions";
+            DoneText.Text = $"Claude Tray lives in the notification area, at the right end of the taskbar. {open}; right-click it for more.";
+        }
+
         Pips.SelectedPageIndex = step;
         AutomationProperties.SetName(Pips, $"Step {step + 1} of {_steps.Length}");
         BackButton.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -161,6 +174,28 @@ internal sealed partial class SetupView : UserControl
 
         ShowStep(_step + 1, forward: true);
         FocusDefault();
+    }
+
+    private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return;
+        }
+
+        args.Handled = true;
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return;
+        }
+
+        args.Handled = true;
+        OnBack(sender, new RoutedEventArgs());
     }
 
     private void OnBack(object sender, RoutedEventArgs e)
