@@ -32,7 +32,7 @@
                 <FontIcon Glyph="&#xE71B;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
-        <pages:NavigationCard Header="General" Description="Start with Windows, ended sessions, exiting" Opened="OnGeneral">
+        <pages:NavigationCard Header="General" Description="Start with Windows, keyboard shortcut, ended sessions, exiting" Opened="OnGeneral">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE713;" />
             </toolkit:SettingsCard.HeaderIcon>

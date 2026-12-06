@@ -76,11 +76,11 @@ public partial class App : Application
         actions.ExitRequested += (_, _) => ExitApp();
         actions.SetupRequested += (_, _) => ShowSetup(firstRun: false);
 
-        _window = new SessionWindow(_hub, _hook, actions, _settings, startup);
+        _hotkeys = new HotkeyService(_settings);
+        _window = new SessionWindow(_hub, _hook, actions, _settings, startup, _hotkeys);
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
-        _tray = new TrayIconService(_hub, _hook, _settings, startup, actions, _window.Toggle);
-        _hotkeys = new HotkeyService(_settings);
+        _tray = new TrayIconService(_hub, _hook, _settings, startup, _hotkeys, actions, _window.Toggle);
         _hotkeys.Pressed += (_, _) => _window.ToggleFromShortcut(_tray.IconLocation());
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);

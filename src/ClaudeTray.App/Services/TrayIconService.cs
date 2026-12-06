@@ -37,7 +37,7 @@ internal sealed class TrayIconService : IDisposable
     private bool _currentAnimated;
     private int _frame;
 
-    public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, StartupService startup, SessionActions actions, Action toggleWindow)
+    public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, StartupService startup, HotkeyService hotkeys, SessionActions actions, Action toggleWindow)
     {
         _hub = hub;
         _hookStatus = hookStatus;
@@ -83,7 +83,16 @@ internal sealed class TrayIconService : IDisposable
         });
         startup.Changed += (_, _) => startWithWindows.IsChecked = startup.IsEnabled;
 
+        // Also the way in from the keyboard: Win+B, the arrows to the icon, Shift+F10.
+        // A tab before the shortcut puts it at the right of the native menu, as accelerators are.
+        var open = new MenuFlyoutItem { Command = new RelayCommand(toggleWindow) };
+        void ShowShortcut() => open.Text = hotkeys.ActiveText is { } keys ? $"Open sessions\t{keys}" : "Open sessions";
+        ShowShortcut();
+        hotkeys.Changed += (_, _) => ShowShortcut();
+
         var menu = new MenuFlyout();
+        menu.Items.Add(open);
+        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(_showAll);
         menu.Items.Add(_dnd);
         menu.Items.Add(_hookItem);
