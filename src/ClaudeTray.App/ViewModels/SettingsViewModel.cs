@@ -20,8 +20,13 @@ internal sealed class SettingsViewModel : ObservableObject
     {
         _settings = settings;
         _startup = startup;
-        _startup.Changed += (_, _) => OnPropertyChanged(nameof(StartWithWindows));
+        _startup.Changed += OnStartupChanged;
     }
+
+    /// <summary>Stops following the startup entry, for a view model that goes away with its window.</summary>
+    public void Detach() => _startup.Changed -= OnStartupChanged;
+
+    private void OnStartupChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(StartWithWindows));
 
     private AppSettings S => _settings.Current;
 

@@ -17,9 +17,12 @@ internal sealed partial class HookViewModel : ObservableObject
     public HookViewModel(HookStatusService hook)
     {
         _hook = hook;
-        _hook.Changed += (_, _) => Update();
+        _hook.Changed += OnChanged;
         Update();
     }
+
+    /// <summary>Stops following the service, for a view model that goes away with its window.</summary>
+    public void Detach() => _hook.Changed -= OnChanged;
 
     [ObservableProperty]
     public partial InfoBarSeverity Severity { get; private set; }
@@ -99,6 +102,8 @@ internal sealed partial class HookViewModel : ObservableObject
         BackupText = result.BackupPath is { } path ? $"Your previous settings were saved as {Path.GetFileName(path)}." : string.Empty;
         HasResult = true;
     }
+
+    private void OnChanged(object? sender, EventArgs e) => Update();
 
     private void Update()
     {
