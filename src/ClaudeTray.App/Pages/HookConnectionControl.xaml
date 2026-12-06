@@ -31,6 +31,7 @@
             IsClosable="True"
             IsOpen="{x:Bind ViewModel.HasResult, Mode=OneWay}"
             Severity="{x:Bind ViewModel.ResultSeverity, Mode=OneWay}"
+            Title="{x:Bind ViewModel.ResultTitle, Mode=OneWay}"
             Message="{x:Bind ViewModel.ResultMessage, Mode=OneWay}"
             Closed="OnResultClosed">
             <StackPanel Margin="0,0,0,12" Visibility="{x:Bind ViewModel.HasBackup, Mode=OneWay}">
@@ -43,6 +44,6 @@
             TextWrapping="Wrap"
             Style="{StaticResource CaptionTextBlockStyle}"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Text="Installing adds Claude Tray's hook to each Claude Code event in your Claude Code settings (~/.claude/settings.json). The file is backed up first, and your other settings and hooks stay as they are. Sessions that are already running pick the change up on their own; restart one if it doesn't show up." />
+            Text="Installing adds Claude Tray's hook to each Claude Code event in your Claude Code settings (~/.claude/settings.json). The file is backed up first, and your other settings and hooks stay as they are. Claude Code reads its hooks when a session starts, so restart the sessions that are already open afterwards." />
     </StackPanel>
 </UserControl>

@@ -56,6 +56,9 @@ internal sealed partial class HookViewModel : ObservableObject
     public partial InfoBarSeverity ResultSeverity { get; private set; }
 
     [ObservableProperty]
+    public partial string ResultTitle { get; private set; } = string.Empty;
+
+    [ObservableProperty]
     public partial string ResultMessage { get; private set; } = string.Empty;
 
     [ObservableProperty]
@@ -73,9 +76,10 @@ internal sealed partial class HookViewModel : ObservableObject
     /// <summary>Reads Claude Code's settings again (they may have been edited by hand).</summary>
     public void Refresh() => _hook.Refresh();
 
-    public async Task InstallAsync() => Show(await _hook.InstallAsync());
+    public async Task InstallAsync() => Show(await _hook.InstallAsync(), InfoBarSeverity.Success);
 
-    public async Task RemoveAsync() => Show(await _hook.RemoveAsync());
+    // Removing worked, but it isn't good news: it only reads as information.
+    public async Task RemoveAsync() => Show(await _hook.RemoveAsync(), InfoBarSeverity.Informational);
 
     /// <summary>Forgets the last result, for example when the page is shown again.</summary>
     public void ClearResult()
@@ -85,9 +89,10 @@ internal sealed partial class HookViewModel : ObservableObject
         BackupPath = null;
     }
 
-    private void Show(HookActionResult result)
+    private void Show(HookActionResult result, InfoBarSeverity onSuccess)
     {
-        ResultSeverity = result.Succeeded ? InfoBarSeverity.Success : InfoBarSeverity.Error;
+        ResultSeverity = result.Succeeded ? onSuccess : InfoBarSeverity.Error;
+        ResultTitle = result.Title;
         ResultMessage = result.Message;
         BackupPath = result.BackupPath;
         HasBackup = result.BackupPath is not null;

@@ -4,7 +4,7 @@ using ClaudeTray.Core.Ipc;
 namespace ClaudeTray.App.Services;
 
 /// <summary>What came of installing, repairing or removing the hook, in words for the user.</summary>
-internal sealed record HookActionResult(bool Succeeded, string Message, string? BackupPath = null);
+internal sealed record HookActionResult(bool Succeeded, string Title, string Message, string? BackupPath = null);
 
 /// <summary>
 /// Is the hook deployed, and registered in the user's Claude Code settings (PLAN.md §5)? Installs,
@@ -12,6 +12,13 @@ internal sealed record HookActionResult(bool Succeeded, string Message, string? 
 /// </summary>
 internal sealed class HookStatusService
 {
+    /// <summary>Claude Code reads its hooks when a session starts, so open sessions keep the old ones until restarted.</summary>
+    public const string RestartInstalled =
+        "Restart the Claude Code sessions that are already open: they show up in Claude Tray only once they start again. New sessions report right away.";
+
+    public const string RestartRemoved =
+        "Claude Code sessions that are already open keep reporting to Claude Tray until you restart them.";
+
     /// <summary>The copy carried beside the app. A development build has none (tools/dev/deploy-hook.ps1 deploys it).</summary>
     public static string BundledPath { get; } = HookDeployment.BundledPath(AppContext.BaseDirectory);
 
@@ -80,12 +87,12 @@ internal sealed class HookStatusService
         HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath);
         if (!File.Exists(AppPaths.HookExecutablePath))
         {
-            return new HookActionResult(false, "The hook program wasn't found. Reinstall Claude Tray, then try again.");
+            return new HookActionResult(false, "Couldn't install the hook", "The hook program wasn't found. Reinstall Claude Tray, then try again.");
         }
 
         var backup = HookInstaller.InstallToFile(HookInstaller.UserSettingsPath, AppPaths.HookExecutablePath);
         AppLog.Info($"Hook installed in {HookInstaller.UserSettingsPath}" + (backup is null ? "" : $", backup {backup}"));
-        return new HookActionResult(true, "Connected. Claude Code sessions now report to Claude Tray.", backup);
+        return new HookActionResult(true, "Hook installed", RestartInstalled, backup);
     }, "install");
 
     /// <summary>Takes our entries out of Claude Code's settings. The deployed program is left in place.</summary>
@@ -93,14 +100,14 @@ internal sealed class HookStatusService
     {
         var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath);
         AppLog.Info("Hook removed" + (backup is null ? "" : $", backup {backup}"));
-        return new HookActionResult(true, "Removed. Claude Code sessions no longer report to Claude Tray.", backup);
+        return new HookActionResult(true, "Hook removed", RestartRemoved, backup);
     }, "remove");
 
     private async Task<HookActionResult> RunAsync(Func<HookActionResult> action, string what)
     {
         if (IsBusy)
         {
-            return new HookActionResult(false, "Already working on it.");
+            return new HookActionResult(false, "Busy", "Already working on it.");
         }
 
         IsBusy = true;
@@ -113,12 +120,12 @@ internal sealed class HookStatusService
         catch (JsonException ex)
         {
             AppLog.Error($"Cannot {what} the hook: Claude Code settings aren't valid JSON", ex);
-            result = new HookActionResult(false, $"{HookInstaller.UserSettingsPath} isn't valid JSON, so it was left as it is. Fix it, then try again.");
+            result = new HookActionResult(false, $"Couldn't {what} the hook", $"{HookInstaller.UserSettingsPath} isn't valid JSON, so it was left as it is. Fix it, then try again.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Error($"Cannot {what} the hook", ex);
-            result = new HookActionResult(false, $"Couldn't {what} the hook: {ex.Message}");
+            result = new HookActionResult(false, $"Couldn't {what} the hook", ex.Message);
         }
         finally
         {
