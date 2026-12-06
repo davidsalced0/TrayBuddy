@@ -118,6 +118,25 @@ internal sealed class SessionActions
         }
     }
 
+    /// <summary>Opens the folder of a file with the file selected.</summary>
+    public static void ShowInFolder(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+        {
+            OpenFolder(Path.GetDirectoryName(path));
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AppLog.Error("Cannot show the file in its folder", ex);
+        }
+    }
+
     /// <summary>Opens a file with whatever the user opens such files with.</summary>
     public static void OpenFile(string path)
     {
