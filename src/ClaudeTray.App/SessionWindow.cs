@@ -64,7 +64,7 @@ internal sealed class SessionWindow : Window
 
         Title = "Claude Code sessions";
         SystemBackdrop = new DesktopAcrylicBackdrop();
-        _settingsHost = new SettingsHost(actions, settings, startup) { Visibility = Visibility.Collapsed };
+        _settingsHost = new SettingsHost(actions, settings, startup, hook) { Visibility = Visibility.Collapsed };
         _settingsHost.Closed += (_, _) => SwitchView(settings: false);
         _root.Children.Add(_panel);
         _root.Children.Add(_settingsHost);

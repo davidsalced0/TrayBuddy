@@ -17,15 +17,17 @@ internal sealed partial class SettingsHost : UserControl
     private readonly SessionActions _actions;
     private readonly SettingsService _settings;
     private readonly SettingsViewModel _viewModel;
+    private readonly HookStatusService _hook;
     private readonly SettingsHomePage _home = new();
     private readonly Dictionary<SettingsPage, UIElement> _pages = [];
     private ILivePinned? _live; // the shown page's moving part, if it has one
     private bool _onScreen;
 
-    public SettingsHost(SessionActions actions, SettingsService settings, StartupService startup)
+    public SettingsHost(SessionActions actions, SettingsService settings, StartupService startup, HookStatusService hook)
     {
         _actions = actions;
         _settings = settings;
+        _hook = hook;
         _viewModel = new SettingsViewModel(settings, startup);
         InitializeComponent();
 
@@ -129,6 +131,7 @@ internal sealed partial class SettingsHost : UserControl
         SettingsPage.TrayIcon => new TrayIconPage(_viewModel),
         SettingsPage.Clicking => new ClickingPage(_viewModel),
         SettingsPage.Notifications => new NotificationsPage(_viewModel, _actions),
+        SettingsPage.Hooks => new HooksPage(new HookViewModel(_hook)),
         SettingsPage.General => new GeneralPage(_viewModel),
         SettingsPage.About => new AboutPage(_settings),
         _ => throw new ArgumentOutOfRangeException(nameof(page)),
@@ -139,6 +142,7 @@ internal sealed partial class SettingsHost : UserControl
         SettingsPage.SessionList => "Session list",
         SettingsPage.Clicking => "Clicking a session",
         SettingsPage.Notifications => "Notifications",
+        SettingsPage.Hooks => "Claude Code hooks",
         SettingsPage.General => "General",
         SettingsPage.TrayIcon => "Tray icon",
         SettingsPage.About => "About",
