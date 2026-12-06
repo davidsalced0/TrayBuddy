@@ -11,8 +11,8 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace ClaudeTray.App;
 
 /// <summary>
-/// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, tray icon,
-/// notifications, all set (with Start with Windows and the shortcut). Every choice saves at once, as in the settings.
+/// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, tray icon, all set
+/// (with Start with Windows, the shortcut and notifications). Every choice saves at once, as in the settings.
 /// </summary>
 internal sealed partial class SetupView : UserControl
 {
@@ -36,7 +36,7 @@ internal sealed partial class SetupView : UserControl
         _firstRun = firstRun;
         InitializeComponent();
 
-        _steps = [WelcomeStep, HookStep, IconStep, NotificationsStep, DoneStep];
+        _steps = [WelcomeStep, HookStep, IconStep, DoneStep];
         Pips.NumberOfPages = _steps.Length;
 
         var picture = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png");
@@ -114,7 +114,7 @@ internal sealed partial class SetupView : UserControl
             }
         }
 
-        if (_steps[step] == NotificationsStep)
+        if (_steps[step] == DoneStep)
         {
             UpdateNotificationState();
         }

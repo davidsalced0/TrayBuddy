@@ -78,34 +78,7 @@
                     </toolkit:SettingsCard>
                 </StackPanel>
 
-                <!-- 4. Notifications -->
-                <StackPanel x:Name="NotificationsStep" Visibility="Collapsed" Spacing="3">
-                    <TextBlock Text="Notifications" Style="{StaticResource StepTitle}" />
-                    <TextBlock Style="{StaticResource StepText}" Text="Claude Tray can tell you when a session needs you, even when its terminal is out of sight. Choose what's worth a notification." />
-                    <InfoBar
-                        x:Name="BlockedBar"
-                        Margin="0,0,0,8"
-                        IsClosable="False"
-                        Severity="Warning"
-                        Title="Windows is blocking Claude Tray's notifications"
-                        Message="Turn them on for Claude Tray in Windows Settings, or none of these will show.">
-                        <InfoBar.ActionButton>
-                            <Button Content="Open notification settings" Click="OnOpenNotificationSettings" />
-                        </InfoBar.ActionButton>
-                    </InfoBar>
-                    <toolkit:SettingsCard Header="When a session needs you" Description="A permission, a question or a plan to approve">
-                        <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyNeedsYou, Mode=TwoWay}" AutomationProperties.Name="Notify when a session needs you" />
-                    </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="When a turn ends with an error">
-                        <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyErrors, Mode=TwoWay}" AutomationProperties.Name="Notify errors" />
-                    </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="When a long turn finishes" Description="Longer than 30 seconds; you can change that in Settings">
-                        <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyDone, Mode=TwoWay}" AutomationProperties.Name="Notify finished turns" />
-                    </toolkit:SettingsCard>
-                    <Button x:Name="TestButton" Margin="0,12,0,0" Content="Send a test notification" Click="OnTestNotification" />
-                </StackPanel>
-
-                <!-- 5. All set -->
+                <!-- 4. All set -->
                 <StackPanel x:Name="DoneStep" Visibility="Collapsed">
                     <TextBlock Text="You're all set" Style="{StaticResource StepTitle}" />
                     <TextBlock x:Name="DoneText" Style="{StaticResource StepText}" />
@@ -125,6 +98,34 @@
                             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
                         </toolkit:SettingsCard>
                         <ContentPresenter x:Name="ShortcutHost" HorizontalContentAlignment="Stretch" />
+                        <InfoBar
+                            x:Name="BlockedBar"
+                            Margin="0,4,0,0"
+                            IsClosable="False"
+                            Severity="Warning"
+                            Title="Windows is blocking Claude Tray's notifications"
+                            Message="Turn them on for Claude Tray in Windows Settings, or none will show.">
+                            <InfoBar.ActionButton>
+                                <Button Content="Open notification settings" Click="OnOpenNotificationSettings" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                        <toolkit:SettingsExpander Header="Notifications" Description="When a session needs you, a turn ends with an error or a long turn finishes">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xEA8F;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
+                            <Button x:Name="TestButton" Content="Send a test" Click="OnTestNotification" AutomationProperties.Name="Send a test notification" />
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard Header="When a session needs you" Description="A permission, a question or a plan to approve">
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyNeedsYou, Mode=TwoWay}" AutomationProperties.Name="Notify when a session needs you" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="When a turn ends with an error">
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyErrors, Mode=TwoWay}" AutomationProperties.Name="Notify errors" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="When a long turn finishes" Description="Longer than 30 seconds; you can change that in Settings">
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyDone, Mode=TwoWay}" AutomationProperties.Name="Notify finished turns" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
                     </StackPanel>
                     <TextBlock
                         Margin="0,16,0,0"
