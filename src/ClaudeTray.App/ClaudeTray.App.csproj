@@ -7,6 +7,8 @@
     <RootNamespace>ClaudeTray.App</RootNamespace>
     <AssemblyName>ClaudeTray</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Made by tools/icon, see there to change it. -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
