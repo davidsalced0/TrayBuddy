@@ -139,7 +139,7 @@ internal sealed partial class SettingsHost : UserControl
         SettingsPage.SessionList => "Session list",
         SettingsPage.Clicking => "Clicking a session",
         SettingsPage.Notifications => "Notifications",
-        SettingsPage.General => "Sessions",
+        SettingsPage.General => "General",
         SettingsPage.TrayIcon => "Tray icon",
         SettingsPage.About => "About",
         _ => "Settings",

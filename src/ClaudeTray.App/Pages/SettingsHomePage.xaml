@@ -27,7 +27,7 @@
                 <FontIcon Glyph="&#xEA8F;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
-        <pages:NavigationCard Header="Sessions" Description="Ended sessions and exiting" Opened="OnGeneral">
+        <pages:NavigationCard Header="General" Description="Start with Windows, ended sessions, exiting" Opened="OnGeneral">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE713;" />
             </toolkit:SettingsCard.HeaderIcon>
