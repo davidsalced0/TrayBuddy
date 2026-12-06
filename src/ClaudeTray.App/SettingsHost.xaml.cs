@@ -133,7 +133,7 @@ internal sealed partial class SettingsHost : UserControl
         SettingsPage.Notifications => new NotificationsPage(_viewModel, _actions),
         SettingsPage.Hooks => new HooksPage(new HookViewModel(_hook)),
         SettingsPage.General => new GeneralPage(_viewModel),
-        SettingsPage.About => new AboutPage(_settings),
+        SettingsPage.About => new AboutPage(_settings, _actions),
         _ => throw new ArgumentOutOfRangeException(nameof(page)),
     };
 

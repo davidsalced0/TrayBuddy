@@ -14,5 +14,8 @@
                 <HyperlinkButton Content="Data folder" Click="OnOpenDataFolder" />
             </StackPanel>
         </toolkit:SettingsCard>
+        <toolkit:SettingsCard Header="Setup" Description="The welcome steps: Claude Code hook, Start with Windows, tray icon and notifications">
+            <Button Content="Run setup again" Click="OnRunSetup" />
+        </toolkit:SettingsCard>
     </StackPanel>
 </UserControl>
