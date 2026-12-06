@@ -31,6 +31,9 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+
+        // A tray app: closing a window (the setup, say) never ends it; only Exit does.
+        DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         UnhandledException += (_, e) => AppLog.Error("Unhandled exception", e.Exception);
     }
 
