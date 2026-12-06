@@ -321,15 +321,14 @@ A welcome for someone who just installed the app, in **its own window**: about 6
 
 1. **Welcome:** the app icon and one sentence on what the app does.
 2. **Connect to Claude Code:** the hook control shared with the settings' *Claude Code hooks* page (§5). It says what it changes (entries added to `~/.claude/settings.json`, a backup first, the user's other hooks left alone), shows the state (not installed, installed, needs repair) and installs or repairs. Claude Code reads its hooks when a session starts (found live, 2026-12-06), so after installing it tells the user to restart the sessions already open. *Skip for now* is allowed, with a warning.
-3. **Start with Windows:** one switch, **on** by default.
-4. **Keyboard shortcut:** the control shared with the General settings page (§4.7): on or off, the keys, and a warning when it doesn't work. Pressing it there opens the session list, as a try.
-5. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
-6. **Notifications:** the **three switches** (needs you, errors, long turns), a *Send a test notification* button, and a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
-7. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it. The text names the shortcut while it works. A closing **Tips** section suggests choosing what each session shows (Settings, Session list).
+3. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
+4. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it. The text names the shortcut while it works, and follows it when it's changed below. Then, as cards rather than steps of their own (decided 2026-12-06: they don't need a whole page):
+   - **Your preferences:** *Start with Windows* (one switch, **on** by default); the *Keyboard shortcut* control shared with the General settings page (§4.7): on or off, the keys, and a warning when it doesn't work; *Notifications*, a closed expander with the **three switches** (needs you, errors, long turns) and a *Send a test* button, under a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
+   - **Tips:** choosing what each session shows (Settings, Session list).
 
 When it appears: on launch while `setupCompleted` (a number, so a later version can show only new steps) is missing or older. Finish saves it; **closing it midway asks to confirm, then quits Claude Tray; the setup shows again at the next launch** (*Run setup again* just closes). Existing users (a settings file without the value, hooks installed) are marked done quietly and **never see it**. *Run setup again* in About opens it on demand.
 
-Built as `SetupWindow` + `SetupView`; the decision is `FirstRunSetup.Decide` in Core (`setupCompleted`: null in older files, 0 while started, then the setup's version). On a first run Start with Windows is turned on as its step shows (not with *Run setup again*). Otherwise closing a window never ends the app (`DispatcherShutdownMode.OnExplicitShutdown`), and starting it again while the setup is open brings the setup back. Finish closes the window; there is no button to open the session window from it, since that window is placed by the mouse near the tray.
+Built as `SetupWindow` + `SetupView`; the decision is `FirstRunSetup.Decide` in Core (`setupCompleted`: null in older files, 0 while started, then the setup's version). On a first run Start with Windows is turned on as the last step shows (not with *Run setup again*), not sooner, since someone who quits halfway never saw the switch. Moving choices onto the last step didn't change `FirstRunSetup.Version`: the choices are the same, so those who finished the setup don't see it again. Otherwise closing a window never ends the app (`DispatcherShutdownMode.OnExplicitShutdown`), and starting it again while the setup is open brings the setup back. Finish closes the window; there is no button to open the session window from it, since that window is placed by the mouse near the tray.
 
 Build order: Start with Windows ✅ → deploying the hook exe from the app's folder + the *Claude Code hooks* settings page (install, repair, remove) ✅ → the setup window ✅ → the first-run check and *Run setup again* ✅.
 
@@ -340,7 +339,7 @@ Build order: Start with Windows ✅ → deploying the hook exe from the app's fo
 - Registering can succeed and the keys still never arrive, when another program swallows them first (a low-level keyboard hook; seen live with Ctrl+Alt+Shift+C). Only a press tells, so the *Shortcut* card says *Press it once to check that it works* until one arrives, then *Works*.
 - The window opens at the tray icon (`Shell_NotifyIconGetRect`), or at the notification area when the icon is behind the ^ arrow, with the first session focused and its focus rectangle shown.
 - **Changing it:** a key-cap button opens a dialog that records the keys pressed and says at once whether they can be used: *Available*, *Available, with a catch* (the warnings above), *Already in use* (it registers the shortcut for a moment to know), or not allowed. *Use default* puts Ctrl+Alt+Shift+K back. The shortcut is let go of while the dialog is open, so it can be pressed in it. Tab, Enter, Space and Esc on their own still work the dialog.
-- Shown on the General settings page and as a setup step (§4.6).
+- Shown on the General settings page and on the setup's last step (§4.6).
 
 **Moving around without a mouse.**
 - Tray icon: Win+B, the arrows to it, then Enter or Space opens the session list like the shortcut; Shift+F10 opens its menu, whose first item is *Open sessions*.
