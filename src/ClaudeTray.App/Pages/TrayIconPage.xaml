@@ -14,7 +14,7 @@
     <StackPanel Spacing="3">
         <toolkit:SettingsCard Header="Icon style">
             <ComboBox MinWidth="130" SelectedIndex="{x:Bind ViewModel.TrayIconStyleIndex, Mode=TwoWay}" AutomationProperties.Name="Icon style">
-                <ComboBoxItem Content="Dynamic" />
+                <ComboBoxItem Content="Buddy" />
                 <ComboBoxItem Content="Simple" />
             </ComboBox>
         </toolkit:SettingsCard>

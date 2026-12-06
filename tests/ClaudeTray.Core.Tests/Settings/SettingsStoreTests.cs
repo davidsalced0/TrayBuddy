@@ -76,11 +76,25 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void The_tray_icon_style_is_written_by_name()
     {
-        Assert.Equal(TrayIconStyle.Dynamic, SettingsStore.Parse("{}").TrayIconStyle);
+        Assert.Equal(TrayIconStyle.Buddy, SettingsStore.Parse("{}").TrayIconStyle);
+        Assert.Equal(TrayIconStyle.Buddy, SettingsStore.Parse("""{ "trayIconStyle": "buddy" }""").TrayIconStyle);
         Assert.Equal(TrayIconStyle.Simple, SettingsStore.Parse("""{ "trayIconStyle": "simple" }""").TrayIconStyle);
 
         var json = SettingsStore.Serialize(new AppSettings { TrayIconStyle = TrayIconStyle.Simple });
         Assert.Contains("\"trayIconStyle\": \"simple\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"trayIconStyle\": \"buddy\"", SettingsStore.Serialize(new AppSettings()), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_old_dynamic_name_and_unknown_styles_read_as_the_buddy_without_losing_other_settings()
+    {
+        var old = SettingsStore.Parse("""{ "trayIconStyle": "dynamic", "animateIcon": false }""");
+        Assert.Equal(TrayIconStyle.Buddy, old.TrayIconStyle);
+        Assert.False(old.AnimateIcon);
+
+        var odd = SettingsStore.Parse("""{ "trayIconStyle": "nonsense", "animateIcon": false }""");
+        Assert.Equal(TrayIconStyle.Buddy, odd.TrayIconStyle);
+        Assert.False(odd.AnimateIcon);
     }
 
     [Fact]

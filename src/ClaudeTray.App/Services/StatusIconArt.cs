@@ -9,7 +9,7 @@ namespace ClaudeTray.App.Services;
 internal readonly record struct IconSurroundings(bool LightTaskbar, bool HighContrast);
 
 /// <summary>
-/// The one drawing of the tray icons, in both styles. <see cref="TrayIconStyle.Dynamic"/> is a
+/// The one drawing of the tray icons, in both styles. <see cref="TrayIconStyle.Buddy"/> is a
 /// little buddy whose face tells the state; <see cref="TrayIconStyle.Simple"/> is colored discs, with
 /// rings for the states with nothing going on, that turns into plain dots when the icon is not
 /// animated. Depends only on System.Drawing, so it can be rendered outside the app too.

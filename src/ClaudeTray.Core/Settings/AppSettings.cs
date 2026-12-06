@@ -72,8 +72,8 @@ public sealed record AppSettings
     // --- Tray icon ---
 
     /// <summary>How the tray icon draws the states.</summary>
-    [JsonConverter(typeof(JsonStringEnumConverter<TrayIconStyle>))]
-    public TrayIconStyle TrayIconStyle { get; set; } = TrayIconStyle.Dynamic;
+    [JsonConverter(typeof(TrayIconStyleConverter))]
+    public TrayIconStyle TrayIconStyle { get; set; } = TrayIconStyle.Buddy;
 
     /// <summary>The tray icon moves while a session is working or needs you (see <see cref="Settings.TrayIconStyle"/>).</summary>
     public bool AnimateIcon { get; set; } = true;
@@ -119,11 +119,9 @@ public sealed record AppSettings
 public enum TrayIconStyle
 {
     /// <summary>A buddy whose face tells the state; typing dots while working, looking around for Needs you.</summary>
-    [JsonStringEnumMemberName("dynamic")]
-    Dynamic,
+    Buddy,
 
     /// <summary>Colored discs and rings with a turning arc and a pulse; plain dots when not animated.</summary>
-    [JsonStringEnumMemberName("simple")]
     Simple,
 }
 
