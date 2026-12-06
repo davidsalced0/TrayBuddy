@@ -31,6 +31,9 @@ internal sealed class SessionActions
     /// <summary>Something to tell the user while no window is open (a notification).</summary>
     public event EventHandler<HookActionResult>? MessageRequested;
 
+    /// <summary>The user asked for the first-run setup again.</summary>
+    public event EventHandler? SetupRequested;
+
     /// <summary>The user chose Exit.</summary>
     public event EventHandler? ExitRequested;
 
@@ -39,6 +42,8 @@ internal sealed class SessionActions
     public void RequestExit() => ExitRequested?.Invoke(this, EventArgs.Empty);
 
     public void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    public void RunSetup() => SetupRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
     /// Click on a row: by default select the session's tab and bring its terminal to the front
