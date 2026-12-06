@@ -143,7 +143,7 @@ public partial class App : Application
             return;
         }
 
-        var setup = _setup = new SetupWindow(_settings!, _startup!, _hook!, _toasts!, firstRun);
+        var setup = _setup = new SetupWindow(_settings!, _startup!, _hook!, _hotkeys!, _toasts!, firstRun);
         setup.Closed += (_, _) =>
         {
             if (setup.Finished)

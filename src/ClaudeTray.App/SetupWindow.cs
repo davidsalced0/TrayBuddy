@@ -24,16 +24,18 @@ internal sealed class SetupWindow : Window
     private readonly SettingsService _settings;
     private readonly SettingsViewModel _settingsViewModel;
     private readonly HookViewModel _hookViewModel;
+    private readonly ShortcutViewModel _shortcutViewModel;
     private readonly SetupView _view;
     private bool _closeConfirmed;
     private bool _asking;
 
-    public SetupWindow(SettingsService settings, StartupService startup, HookStatusService hook, ToastService toasts, bool firstRun)
+    public SetupWindow(SettingsService settings, StartupService startup, HookStatusService hook, HotkeyService hotkeys, ToastService toasts, bool firstRun)
     {
         _settings = settings;
         _settingsViewModel = new SettingsViewModel(settings, startup);
         _hookViewModel = new HookViewModel(hook);
-        _view = new SetupView(_settingsViewModel, _hookViewModel, toasts, firstRun);
+        _shortcutViewModel = new ShortcutViewModel(settings, hotkeys);
+        _view = new SetupView(_settingsViewModel, _hookViewModel, _shortcutViewModel, toasts, firstRun);
         FirstRun = firstRun;
         _view.Finished += (_, _) =>
         {
@@ -66,6 +68,7 @@ internal sealed class SetupWindow : Window
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // a static event: it would keep us alive
             _view.Detach();
             _hookViewModel.Detach();
+            _shortcutViewModel.Detach();
             _settingsViewModel.Detach();
         };
     }

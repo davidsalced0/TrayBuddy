@@ -65,7 +65,18 @@
                     </toolkit:SettingsCard>
                 </StackPanel>
 
-                <!-- 4. Tray icon -->
+                <!-- 4. Keyboard shortcut -->
+                <StackPanel x:Name="ShortcutStep" Visibility="Collapsed">
+                    <TextBlock Text="Open it from the keyboard" Style="{StaticResource StepTitle}" />
+                    <TextBlock Style="{StaticResource StepText}" Text="A shortcut opens your sessions from any app, and hides them again. Keep the one suggested, or pick keys of your own." />
+                    <ContentPresenter x:Name="ShortcutHost" HorizontalContentAlignment="Stretch" />
+                    <TextBlock
+                        Margin="0,12,0,0"
+                        Style="{StaticResource Note}"
+                        Text="Try it now: press the shortcut to open your sessions at the tray icon, and again to hide them." />
+                </StackPanel>
+
+                <!-- 5. Tray icon -->
                 <StackPanel x:Name="IconStep" Visibility="Collapsed" Spacing="3">
                     <TextBlock Text="Pick a tray icon" Style="{StaticResource StepTitle}" />
                     <TextBlock Style="{StaticResource StepText}" Text="The icon shows the most urgent session: its color and its moves tell you what's going on without opening anything." />
@@ -81,7 +92,7 @@
                     </toolkit:SettingsCard>
                 </StackPanel>
 
-                <!-- 5. Notifications -->
+                <!-- 6. Notifications -->
                 <StackPanel x:Name="NotificationsStep" Visibility="Collapsed" Spacing="3">
                     <TextBlock Text="Notifications" Style="{StaticResource StepTitle}" />
                     <TextBlock Style="{StaticResource StepText}" Text="Claude Tray can tell you when a session needs you, even when its terminal is out of sight. Choose what's worth a notification." />
@@ -108,10 +119,10 @@
                     <Button x:Name="TestButton" Margin="0,12,0,0" Content="Send a test notification" Click="OnTestNotification" />
                 </StackPanel>
 
-                <!-- 6. All set -->
+                <!-- 7. All set -->
                 <StackPanel x:Name="DoneStep" Visibility="Collapsed">
                     <TextBlock Text="You're all set" Style="{StaticResource StepTitle}" />
-                    <TextBlock Style="{StaticResource StepText}" Text="Claude Tray lives in the notification area, at the right end of the taskbar. Click its icon to see your sessions, right-click it for more." />
+                    <TextBlock x:Name="DoneText" Style="{StaticResource StepText}" />
                     <toolkit:SettingsCard Header="Keep the icon in sight" Description="Windows puts new icons behind the ^ arrow. Under Other system tray icons, turn on Claude Tray to keep it on the taskbar.">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE75B;" />
