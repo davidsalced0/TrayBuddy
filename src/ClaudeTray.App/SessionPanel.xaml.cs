@@ -50,7 +50,9 @@ internal sealed partial class SessionPanel : UserControl
         }
     }
 
-    private async void OnHookAction(object sender, RoutedEventArgs e) => await _actions.InstallHookAsync();
+    private async void OnHookAction(object sender, RoutedEventArgs e) => ViewModel.ShowHookActionResult(await _actions.InstallHookAsync());
+
+    private void OnHookResultClosed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissHookResult();
 
     private void OnHiddenClick(object sender, RoutedEventArgs e) => _actions.ToggleShowAll();
 

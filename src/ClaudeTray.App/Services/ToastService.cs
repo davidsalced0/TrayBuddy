@@ -87,6 +87,28 @@ internal sealed class ToastService : IDisposable
         }
     }
 
+    /// <summary>A notification about the app itself rather than a session (for example a hook installed from the tray menu).</summary>
+    public void ShowMessage(string title, string body)
+    {
+        if (_manager is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var notification = new AppNotificationBuilder().AddText(title).AddText(body).BuildNotification();
+            notification.Tag = "message";
+            notification.Group = "app";
+            notification.ExpiresOnReboot = true;
+            _manager.Show(notification);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Cannot show a notification", ex);
+        }
+    }
+
     private void OnSessionChanged(object? sender, SessionUpdate update)
     {
         if (_planner.Observe(update, _settings.Current))

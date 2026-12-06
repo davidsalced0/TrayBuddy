@@ -52,6 +52,29 @@ internal sealed partial class SessionListViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanInstallHook { get; private set; }
 
+    /// <summary>The hook was just installed from the empty state: say what to do next, until closed.</summary>
+    [ObservableProperty]
+    public partial bool ShowHookResult { get; private set; }
+
+    [ObservableProperty]
+    public partial Microsoft.UI.Xaml.Controls.InfoBarSeverity HookResultSeverity { get; private set; }
+
+    [ObservableProperty]
+    public partial string HookResultTitle { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string HookResultMessage { get; private set; } = string.Empty;
+
+    public void ShowHookActionResult(HookActionResult result)
+    {
+        HookResultSeverity = result.Succeeded ? Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success : Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error;
+        HookResultTitle = result.Title;
+        HookResultMessage = result.Message;
+        ShowHookResult = true;
+    }
+
+    public void DismissHookResult() => ShowHookResult = false;
+
     public void Refresh(SessionTracker tracker, HookStatusService hook, SessionProbe probe, AppSettings settings, DateTimeOffset now)
     {
         var visible = tracker.VisibleSessions.Where(s => s.Status != SessionStatus.Ended).ToList();

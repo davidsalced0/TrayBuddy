@@ -28,6 +28,9 @@ internal sealed class SessionActions
     /// <summary>The session window should show the settings.</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Something to tell the user while no window is open (a notification).</summary>
+    public event EventHandler<HookActionResult>? MessageRequested;
+
     /// <summary>The user chose Exit.</summary>
     public event EventHandler? ExitRequested;
 
@@ -166,5 +169,12 @@ internal sealed class SessionActions
 
     public void ToggleShowAll() => _hub.ShowAllSessions = !_hub.ShowAllSessions;
 
-    public Task InstallHookAsync() => _hook.InstallAsync();
+    public Task<HookActionResult> InstallHookAsync() => _hook.InstallAsync();
+
+    /// <summary>From the tray menu, where nothing is on screen: the result comes as a notification.</summary>
+    public async Task InstallHookFromMenuAsync()
+    {
+        var result = await _hook.InstallAsync();
+        MessageRequested?.Invoke(this, result);
+    }
 }

@@ -71,6 +71,7 @@ public partial class App : Application
         _tray = new TrayIconService(_hub, _hook, _settings, startup, actions, _window.Toggle);
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
+        actions.MessageRequested += (_, result) => _toasts.ShowMessage(result.Title, result.Message);
         _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
 
         _hook.Refresh();

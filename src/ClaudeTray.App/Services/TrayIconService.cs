@@ -60,7 +60,7 @@ internal sealed class TrayIconService : IDisposable
             IsChecked = hub.ShowAllSessions,
             Command = new RelayCommand(actions.ToggleShowAll),
         };
-        _hookItem = new MenuFlyoutItem { Command = new AsyncRelayCommand(actions.InstallHookAsync) };
+        _hookItem = new MenuFlyoutItem { Command = new AsyncRelayCommand(actions.InstallHookFromMenuAsync) };
 
         _dndOff = new ToggleMenuFlyoutItem { Text = "Off", Command = new RelayCommand(() => actions.SetDoNotDisturb(DoNotDisturbChoice.Off)) };
         _dnd = new MenuFlyoutSubItem { Text = "Do not disturb" };
