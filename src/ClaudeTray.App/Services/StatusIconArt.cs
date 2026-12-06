@@ -9,7 +9,7 @@ namespace ClaudeTray.App.Services;
 internal readonly record struct IconSurroundings(bool LightTaskbar, bool HighContrast);
 
 /// <summary>
-/// The one drawing of the tray icons, in both styles. <see cref="TrayIconStyle.Dynamic"/> is a
+/// The one drawing of the tray icons, in both styles. <see cref="TrayIconStyle.Buddy"/> is a
 /// little buddy whose face tells the state; <see cref="TrayIconStyle.Simple"/> is colored discs, with
 /// rings for the states with nothing going on, that turns into plain dots when the icon is not
 /// animated. Depends only on System.Drawing, so it can be rendered outside the app too.
@@ -44,8 +44,8 @@ internal static class StatusIconArt
     }
 
     /// <summary>
-    /// A little head whose face tells the state, drawn on a 16 by 16 grid: hollow with no sessions,
-    /// dashed when not responding. A working buddy shows three jumping dots, as a chat does while
+    /// A little head with two leaves on top whose face tells the state, drawn on a 16 by 16 grid: hollow
+    /// with no sessions, dashed when not responding. A working buddy shows three jumping dots, as a chat does while
     /// someone writes; one that needs you looks around.
     /// </summary>
     private static void DrawBuddy(Graphics g, TrayLook look, IconSurroundings surroundings, int frame)
@@ -61,8 +61,10 @@ internal static class StatusIconArt
             },
             surroundings);
 
-        var head = new RectangleF(0.6f, 2f, 14.8f, 12.4f);
+        var head = new RectangleF(0.8f, 3.8f, 14.4f, 10.4f);
         var hollow = look is TrayLook.NoSessions or TrayLook.Unresponsive;
+
+        DrawSprouts(g, color, surroundings);
 
         if (hollow)
         {
@@ -73,20 +75,20 @@ internal static class StatusIconArt
                 pen.DashPattern = [1.8f, 1.2f];
             }
 
-            using var rim = Rounded(RectangleF.Inflate(head, -0.85f, -0.85f), 4.5f);
+            using var rim = Rounded(RectangleF.Inflate(head, -0.85f, -0.85f), 3.95f);
             g.DrawPath(pen, rim);
         }
         else
         {
             using var fill = new SolidBrush(color);
-            using var shape = Rounded(head, 5f);
+            using var shape = Rounded(head, 4.8f);
             g.FillPath(fill, shape);
 
             // High contrast needs a solid edge, opposite to the taskbar.
             if (surroundings.HighContrast)
             {
                 using var edge = new Pen(surroundings.LightTaskbar ? Color.Black : Color.White, 1f);
-                using var rim = Rounded(RectangleF.Inflate(head, -0.5f, -0.5f), 4.5f);
+                using var rim = Rounded(RectangleF.Inflate(head, -0.5f, -0.5f), 4.3f);
                 g.DrawPath(edge, rim);
             }
         }
@@ -99,8 +101,27 @@ internal static class StatusIconArt
         }
 
         var aside = look == TrayLook.NeedsYou ? 1.6f * TrayAnimation.LookAround(frame) : 0f;
-        DrawEye(g, look, ink, 5.1f + aside, 8.2f);
-        DrawEye(g, look, ink, 10.9f + aside, 8.2f);
+        DrawEye(g, look, ink, 5.2f + aside, 9f);
+        DrawEye(g, look, ink, 10.8f + aside, 9f);
+    }
+
+    /// <summary>Two leaves in a V on top of the head; they are drawn solid even when the head is hollow.</summary>
+    private static void DrawSprouts(Graphics g, Color color, IconSurroundings surroundings)
+    {
+        using var brush = new SolidBrush(color);
+        using var edge = new Pen(surroundings.LightTaskbar ? Color.Black : Color.White, 1f);
+        foreach (var angle in new[] { -38f, 38f })
+        {
+            using var leaf = Rounded(new RectangleF(6.8f, 0.2f, 2.4f, 4.4f), 1.2f);
+            using var turn = new Matrix();
+            turn.RotateAt(angle, new PointF(8f, 4.6f));
+            leaf.Transform(turn);
+            g.FillPath(brush, leaf);
+            if (surroundings.HighContrast)
+            {
+                g.DrawPath(edge, leaf);
+            }
+        }
     }
 
     private static void DrawTypingDots(Graphics g, Color ink, int frame)
@@ -108,7 +129,7 @@ internal static class StatusIconArt
         using var brush = new SolidBrush(ink);
         for (var dot = 0; dot < 3; dot++)
         {
-            var y = 9.2f - (2.8f * TrayAnimation.DotLift(frame, dot));
+            var y = 10f - (2.8f * TrayAnimation.DotLift(frame, dot));
             g.FillEllipse(brush, 4.2f + (3.8f * dot) - 1.55f, y - 1.55f, 3.1f, 3.1f);
         }
     }
