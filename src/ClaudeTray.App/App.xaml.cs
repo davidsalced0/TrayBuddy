@@ -1,4 +1,6 @@
 using ClaudeTray.App.Services;
+using ClaudeTray.Core.Ipc;
+using ClaudeTray.Core.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -27,10 +29,16 @@ public partial class App : Application
     private TranscriptWatcher? _transcripts;
     private ToastService? _toasts;
     private TerminalFocusWatcher? _focusWatcher;
+    private StartupService? _startup;
+    private SetupWindow? _setup;
+    private bool _exiting;
 
     public App()
     {
         InitializeComponent();
+
+        // A tray app: closing a window (the setup, say) never ends it; only Exit does.
+        DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         UnhandledException += (_, e) => AppLog.Error("Unhandled exception", e.Exception);
     }
 
@@ -57,36 +65,99 @@ public partial class App : Application
 
         _hub = new SessionHub(ui);
         _hook = new HookStatusService();
+        var settingsFileExisted = File.Exists(AppPaths.SettingsPath);
         _settings = new SettingsService(ui);
         ApplyRetention();
         _settings.Changed += (_, _) => ApplyRetention();
+        var startup = _startup = new StartupService();
+        startup.Refresh();
         var actions = new SessionActions(_hub, _hook, _settings);
         actions.ExitRequested += (_, _) => ExitApp();
+        actions.SetupRequested += (_, _) => ShowSetup(firstRun: false);
 
-        _window = new SessionWindow(_hub, _hook, actions, _settings);
+        _window = new SessionWindow(_hub, _hook, actions, _settings, startup);
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
-        _tray = new TrayIconService(_hub, _hook, _settings, actions, _window.Toggle);
+        _tray = new TrayIconService(_hub, _hook, _settings, startup, actions, _window.Toggle);
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
+        actions.MessageRequested += (_, result) => _toasts.ShowMessage(result.Title, result.Message);
         _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
 
         _hook.Refresh();
+        _ = _hook.UpdateDeployedCopyAsync();
         _hookTimer = ui.CreateTimer();
         _hookTimer.Interval = TimeSpan.FromSeconds(60);
-        _hookTimer.Tick += (_, _) => _hook.Refresh();
+        _hookTimer.Tick += (_, _) =>
+        {
+            // Both can change outside the app: Claude Code's settings, and Task Manager's startup apps.
+            _hook.Refresh();
+            startup.Refresh();
+        };
         _hookTimer.Start();
 
         _hub.Start();
         _transcripts = new TranscriptWatcher(_hub, ui);
         _transcripts.Start();
         ListenForShowRequests(ui);
+        ShowSetupIfNeeded(settingsFileExisted);
 
         // Clicking a notification after the app exited starts it again; the session was recovered above.
         if (ToastService.LaunchSessionId() is { } launchedFor)
         {
             _ = actions.ActivateFromNotificationAsync(launchedFor);
         }
+    }
+
+    /// <summary>The first-run setup (PLAN.md §4.6), unless it was finished or this is an existing, connected user.</summary>
+    private void ShowSetupIfNeeded(bool settingsFileExisted)
+    {
+        switch (FirstRunSetup.Decide(_settings!.Current.SetupCompleted, settingsFileExisted, _hook!.State))
+        {
+            case SetupDecision.MarkDone:
+                AppLog.Info("Settings from before the setup and the hook installed: marking the setup done");
+                _settings.Modify(s => s with { SetupCompleted = FirstRunSetup.Version });
+                break;
+
+            case SetupDecision.Show:
+                // Written now, so that closing the setup before the end shows it again next time.
+                if (_settings.Current.SetupCompleted is null)
+                {
+                    _settings.Modify(s => s with { SetupCompleted = 0 });
+                }
+
+                ShowSetup(firstRun: true);
+                break;
+        }
+    }
+
+    private void ShowSetup(bool firstRun)
+    {
+        if (_setup is not null)
+        {
+            _setup.BringToFront();
+            return;
+        }
+
+        var setup = _setup = new SetupWindow(_settings!, _startup!, _hook!, _toasts!, firstRun);
+        setup.Closed += (_, _) =>
+        {
+            if (setup.Finished)
+            {
+                AppLog.Info("Setup finished");
+                _settings!.Modify(s => s with { SetupCompleted = Math.Max(s.SetupCompleted ?? 0, FirstRunSetup.Version) });
+            }
+
+            _setup = null;
+            if (!setup.Finished && setup.FirstRun)
+            {
+                // The user confirmed quitting a first-run setup: the app goes too, and the setup comes back next time.
+                AppLog.Info("First-run setup closed before the end");
+                ExitApp();
+            }
+        };
+        AppLog.Info(firstRun ? "Showing the first-run setup" : "Showing the setup again");
+        setup.BringToFront();
     }
 
     private void ApplyRetention() => _hub!.Tracker.EndedRetention = TimeSpan.FromSeconds(_settings!.Current.EndedRetentionSeconds);
@@ -105,7 +176,15 @@ public partial class App : Application
             {
                 ui.TryEnqueue(() =>
                 {
-                    _window?.ShowSessions();
+                    // While the setup is open, starting the app again brings it back instead.
+                    if (_setup is not null)
+                    {
+                        _setup.BringToFront();
+                    }
+                    else
+                    {
+                        _window?.ShowSessions();
+                    }
                 });
             }
         });
@@ -113,6 +192,12 @@ public partial class App : Application
 
     private async void ExitApp()
     {
+        if (_exiting)
+        {
+            return; // closing the setup below can ask for it again
+        }
+
+        _exiting = true;
         AppLog.Info("Exiting");
         _stopListening?.Cancel();
         _hookTimer?.Stop();
@@ -120,6 +205,7 @@ public partial class App : Application
         _toasts?.Dispose();
         _focusWatcher?.Dispose();
         _tray?.Dispose();
+        _setup?.CloseWithoutAsking();
         _window?.Close();
         _settings?.Dispose();
         if (_hub is not null)

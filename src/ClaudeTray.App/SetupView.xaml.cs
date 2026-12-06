@@ -1,0 +1,192 @@
+using System.ComponentModel;
+using ClaudeTray.App.Pages;
+using ClaudeTray.App.Services;
+using ClaudeTray.App.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+
+namespace ClaudeTray.App;
+
+/// <summary>
+/// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, start with
+/// Windows, tray icon, notifications, all set. Every choice saves at once, as in the settings.
+/// </summary>
+internal sealed partial class SetupView : UserControl
+{
+    private readonly HookViewModel _hook;
+    private readonly ToastService _toasts;
+    private readonly bool _firstRun;
+    private readonly TrayPreview _preview;
+    private readonly UIElement[] _steps;
+    private bool _startupOffered;
+    private bool _onScreen;
+    private int _step;
+
+    /// <param name="firstRun">The app shows the setup on its own (not "Run setup again"): Start with Windows is turned on for the user to keep or not.</param>
+    public SetupView(SettingsViewModel settings, HookViewModel hook, ToastService toasts, bool firstRun)
+    {
+        Settings = settings;
+        _hook = hook;
+        _toasts = toasts;
+        _firstRun = firstRun;
+        InitializeComponent();
+
+        _steps = [WelcomeStep, HookStep, StartupStep, IconStep, NotificationsStep, DoneStep];
+        Pips.NumberOfPages = _steps.Length;
+
+        var picture = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png");
+        WelcomeIcon.Source = new BitmapImage(new Uri(picture)) { DecodePixelWidth = 192 };
+        TitleIcon.Source = new BitmapImage(new Uri(picture)) { DecodePixelWidth = 32 };
+
+        HookConnection.Content = new HookConnectionControl(hook);
+        _preview = new TrayPreview(settings);
+        IconPreview.Content = _preview;
+        _hook.PropertyChanged += OnHookChanged;
+
+        ShowStep(0, forward: null);
+    }
+
+    /// <summary>Finish was clicked on the last step.</summary>
+    public event EventHandler? Finished;
+
+    public SettingsViewModel Settings { get; }
+
+    public UIElement TitleBarElement => TitleBar;
+
+    /// <summary>Whether the window can be seen; the icon preview only moves while it can.</summary>
+    public bool OnScreen
+    {
+        set
+        {
+            _onScreen = value;
+            UpdatePreview();
+        }
+    }
+
+    /// <summary>Reads again what may have changed while the window was in the background.</summary>
+    public void Refresh()
+    {
+        Settings.Refresh();
+        _hook.Refresh();
+        UpdateNotificationState();
+    }
+
+    /// <summary>Gives the keyboard to the main button.</summary>
+    public void FocusDefault() => NextButton.Focus(FocusState.Programmatic);
+
+    /// <summary>Stops listening to the shared view model; the window is going away.</summary>
+    public void Detach()
+    {
+        _hook.PropertyChanged -= OnHookChanged;
+        _preview.Playing = false;
+    }
+
+    private bool IsLast => _step == _steps.Length - 1;
+
+    private void ShowStep(int step, bool? forward)
+    {
+        _step = step;
+        for (var i = 0; i < _steps.Length; i++)
+        {
+            _steps[i].Visibility = i == step ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (_steps[step] == StartupStep && _firstRun && !_startupOffered)
+        {
+            // On by default: turned on as the step shows, so the switch says what will happen.
+            _startupOffered = true;
+            if (!Settings.StartWithWindows)
+            {
+                Settings.StartWithWindows = true;
+            }
+        }
+
+        if (_steps[step] == NotificationsStep)
+        {
+            UpdateNotificationState();
+        }
+
+        Pips.SelectedPageIndex = step;
+        AutomationProperties.SetName(Pips, $"Step {step + 1} of {_steps.Length}");
+        BackButton.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateButtons();
+        UpdatePreview();
+
+        Scroller.ChangeView(null, 0, null, disableAnimation: true);
+        if (forward is { } direction)
+        {
+            ViewTransition.SlideIn(Scroller, direction);
+        }
+    }
+
+    private void UpdateButtons()
+    {
+        var onHookStep = _steps[_step] == HookStep;
+        NextButton.Content = _step switch
+        {
+            0 => "Get started",
+            _ when IsLast => "Finish",
+            _ when onHookStep && !_hook.IsConnected => "Skip for now",
+            _ => "Next",
+        };
+        SkipNote.Visibility = _hook.IsConnected ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void UpdatePreview() => _preview.Playing = _onScreen && _steps[_step] == IconStep;
+
+    private void UpdateNotificationState()
+    {
+        var allowed = _toasts.CanNotify;
+        BlockedBar.IsOpen = !allowed;
+        TestButton.IsEnabled = allowed;
+    }
+
+    private void OnHookChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(HookViewModel.IsConnected) or null or "")
+        {
+            UpdateButtons();
+        }
+    }
+
+    private void OnNext(object sender, RoutedEventArgs e)
+    {
+        if (IsLast)
+        {
+            Finished?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        ShowStep(_step + 1, forward: true);
+        FocusDefault();
+    }
+
+    private void OnBack(object sender, RoutedEventArgs e)
+    {
+        if (_step > 0)
+        {
+            ShowStep(_step - 1, forward: false);
+            FocusDefault();
+        }
+    }
+
+    private void OnTestNotification(object sender, RoutedEventArgs e) => _toasts.ShowTest();
+
+    private async void OnOpenNotificationSettings(object sender, RoutedEventArgs e) => await OpenSettingsPageAsync("ms-settings:notifications");
+
+    private async void OnOpenTaskbarSettings(object sender, RoutedEventArgs e) => await OpenSettingsPageAsync("ms-settings:taskbar");
+
+    private static async Task OpenSettingsPageAsync(string uri)
+    {
+        try
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri(uri));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"Cannot open {uri}", ex);
+        }
+    }
+}

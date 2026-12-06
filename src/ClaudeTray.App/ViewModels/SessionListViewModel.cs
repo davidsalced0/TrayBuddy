@@ -52,6 +52,29 @@ internal sealed partial class SessionListViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanInstallHook { get; private set; }
 
+    /// <summary>The hook was just installed from the empty state: say what to do next, until closed.</summary>
+    [ObservableProperty]
+    public partial bool ShowHookResult { get; private set; }
+
+    [ObservableProperty]
+    public partial Microsoft.UI.Xaml.Controls.InfoBarSeverity HookResultSeverity { get; private set; }
+
+    [ObservableProperty]
+    public partial string HookResultTitle { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string HookResultMessage { get; private set; } = string.Empty;
+
+    public void ShowHookActionResult(HookActionResult result)
+    {
+        HookResultSeverity = result.Succeeded ? Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success : Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error;
+        HookResultTitle = result.Title;
+        HookResultMessage = result.Message;
+        ShowHookResult = true;
+    }
+
+    public void DismissHookResult() => ShowHookResult = false;
+
     public void Refresh(SessionTracker tracker, HookStatusService hook, SessionProbe probe, AppSettings settings, DateTimeOffset now)
     {
         var visible = tracker.VisibleSessions.Where(s => s.Status != SessionStatus.Ended).ToList();
@@ -153,34 +176,11 @@ internal sealed partial class SessionListViewModel : ObservableObject
 
     private void RefreshHook(HookStatusService hook)
     {
-        CanInstallHook = false;
-        HookActionText = string.Empty;
-
-        if (hook.ExecutableMissing)
-        {
-            ShowHookWarning = true;
-            HookTitle = "Hook not found";
-            HookMessage = $"Deploy ClaudeTray.Hook.exe to {AppPaths.HookExecutablePath}";
-        }
-        else if (hook.State == HookInstallState.NotInstalled)
-        {
-            ShowHookWarning = true;
-            HookTitle = "Claude Code isn't connected";
-            HookMessage = "Install the hook so your sessions show up here.";
-            HookActionText = "Install";
-            CanInstallHook = true;
-        }
-        else if (hook.State == HookInstallState.NeedsRepair)
-        {
-            ShowHookWarning = true;
-            HookTitle = "The hook needs repair";
-            HookMessage = "Some hook entries are missing or point somewhere else.";
-            HookActionText = "Repair";
-            CanInstallHook = true;
-        }
-        else
-        {
-            ShowHookWarning = false;
-        }
+        var text = HookStatusText.For(hook.State, hook.ExecutableMissing);
+        ShowHookWarning = text.Health != HookHealth.Connected;
+        HookTitle = text.Title;
+        HookMessage = text.Message;
+        HookActionText = text.Action ?? string.Empty;
+        CanInstallHook = text.Action is not null && !hook.IsBusy;
     }
 }

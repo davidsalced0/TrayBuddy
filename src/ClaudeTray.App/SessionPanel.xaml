@@ -81,21 +81,32 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
 
-        <InfoBar
-            Grid.Row="1"
-            Margin="12,4,12,4"
-            Severity="Warning"
-            IsClosable="False"
-            IsOpen="{x:Bind ViewModel.ShowHookWarning, Mode=OneWay}"
-            Title="{x:Bind ViewModel.HookTitle, Mode=OneWay}"
-            Message="{x:Bind ViewModel.HookMessage, Mode=OneWay}">
-            <InfoBar.ActionButton>
-                <Button
-                    Content="{x:Bind ViewModel.HookActionText, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.CanInstallHook, Mode=OneWay}"
-                    Click="OnHookAction" />
-            </InfoBar.ActionButton>
-        </InfoBar>
+        <StackPanel Grid.Row="1">
+            <InfoBar
+                Margin="12,4,12,4"
+                Severity="Warning"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.ShowHookWarning, Mode=OneWay}"
+                Title="{x:Bind ViewModel.HookTitle, Mode=OneWay}"
+                Message="{x:Bind ViewModel.HookMessage, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button
+                        Content="{x:Bind ViewModel.HookActionText, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.CanInstallHook, Mode=OneWay}"
+                        Click="OnHookAction" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!-- What installing from here did: sessions already open must be restarted to show up. -->
+            <InfoBar
+                Margin="12,4,12,4"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.ShowHookResult, Mode=OneWay}"
+                Severity="{x:Bind ViewModel.HookResultSeverity, Mode=OneWay}"
+                Title="{x:Bind ViewModel.HookResultTitle, Mode=OneWay}"
+                Message="{x:Bind ViewModel.HookResultMessage, Mode=OneWay}"
+                Closed="OnHookResultClosed" />
+        </StackPanel>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="8,0,8,8">
             <StackPanel>

@@ -61,6 +61,29 @@ internal sealed class ToastService : IDisposable
     /// <summary>The user clicked a session's notification (raised on the UI thread with its session id).</summary>
     public event EventHandler<string>? Invoked;
 
+    /// <summary>
+    /// Whether Windows lets the app show notifications at all, whatever the app's own settings say.
+    /// False also when they can't be used on this system.
+    /// </summary>
+    public bool CanNotify
+    {
+        get
+        {
+            try
+            {
+                return _manager is not null && _manager.Setting == AppNotificationSetting.Enabled;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Cannot read the notification setting", ex);
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Shows a notification that only says notifications work (the setup's test button).</summary>
+    public void ShowTest() => ShowMessage("Notifications are on", "Claude Tray will tell you here when a session needs you.");
+
     /// <summary>The session whose notification started this process, if a click on one did.</summary>
     public static string? LaunchSessionId()
     {
@@ -84,6 +107,28 @@ internal sealed class ToastService : IDisposable
         if (_manager is not null)
         {
             _manager.NotificationInvoked -= OnInvoked;
+        }
+    }
+
+    /// <summary>A notification about the app itself rather than a session (for example a hook installed from the tray menu).</summary>
+    public void ShowMessage(string title, string body)
+    {
+        if (_manager is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var notification = new AppNotificationBuilder().AddText(title).AddText(body).BuildNotification();
+            notification.Tag = "message";
+            notification.Group = "app";
+            notification.ExpiresOnReboot = true;
+            _manager.Show(notification);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Cannot show a notification", ex);
         }
     }
 

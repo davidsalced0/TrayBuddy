@@ -23,6 +23,8 @@ internal sealed partial class SettingsHomePage : UserControl
 
     private void OnNotifications(object? sender, EventArgs e) => Open(sender, SettingsPage.Notifications);
 
+    private void OnHooks(object? sender, EventArgs e) => Open(sender, SettingsPage.Hooks);
+
     private void OnGeneral(object? sender, EventArgs e) => Open(sender, SettingsPage.General);
 
     private void OnAbout(object? sender, EventArgs e) => Open(sender, SettingsPage.About);

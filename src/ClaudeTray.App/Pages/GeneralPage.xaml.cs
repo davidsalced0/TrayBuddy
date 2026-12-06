@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace ClaudeTray.App.Pages;
 
-/// <summary>Settings page: Ended sessions and exiting.</summary>
+/// <summary>Settings page: starting with Windows, ended sessions and exiting.</summary>
 internal sealed partial class GeneralPage : UserControl
 {
     public GeneralPage(SettingsViewModel viewModel)

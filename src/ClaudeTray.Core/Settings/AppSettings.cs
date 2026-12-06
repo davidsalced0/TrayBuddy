@@ -110,6 +110,12 @@ public sealed record AppSettings
     /// <summary>Notifications are muted until this time ("Do not disturb"); null when not muted.</summary>
     public DateTimeOffset? DoNotDisturbUntil { get; set; }
 
+    /// <summary>
+    /// The version of the first-run setup that was finished (<see cref="FirstRunSetup.Version"/>); 0 while
+    /// it was started but not finished; null in a settings file older than the setup (PLAN.md §4.6).
+    /// </summary>
+    public int? SetupCompleted { get; set; }
+
     /// <summary>True when any setting needs the git status of the working folder.</summary>
     [JsonIgnore]
     public bool NeedsGit => ShowGitBranch || ShowGitChanges;

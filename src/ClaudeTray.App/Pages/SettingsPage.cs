@@ -8,6 +8,7 @@ internal enum SettingsPage
     TrayIcon,
     Clicking,
     Notifications,
+    Hooks,
     General,
     About,
 }

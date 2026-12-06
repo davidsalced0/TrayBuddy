@@ -54,7 +54,7 @@ internal sealed class SessionWindow : Window
     private PointInt32 _anchor;
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
-    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings)
+    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup)
     {
         _hub = hub;
         _hook = hook;
@@ -64,7 +64,7 @@ internal sealed class SessionWindow : Window
 
         Title = "Claude Code sessions";
         SystemBackdrop = new DesktopAcrylicBackdrop();
-        _settingsHost = new SettingsHost(actions, settings) { Visibility = Visibility.Collapsed };
+        _settingsHost = new SettingsHost(actions, settings, startup, hook) { Visibility = Visibility.Collapsed };
         _settingsHost.Closed += (_, _) => SwitchView(settings: false);
         _root.Children.Add(_panel);
         _root.Children.Add(_settingsHost);

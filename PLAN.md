@@ -269,7 +269,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Show headless and editor sessions ✔ (exists since Phase 2)
 - Install / Repair hooks (label shows the current state)
 - Do not disturb ✔ (submenu: Off / 30 min / 1 h / until tomorrow 08:00), from Phase 5. The end time is saved as `doNotDisturbUntil`, so it survives a restart; the submenu title and the tooltip show it. Muted toasts are dropped, not queued.
-- Start with Windows ✔, from Phase 6 (not built yet)
+- Start with Windows ✔ (also on the General settings page). A value named `ClaudeTray` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` holding the exe's quoted path (`StartupService`, `StartupEntry` in Core). It counts as on only if it starts this exe and Task Manager hasn't turned it off (`…\Explorer\StartupApproved\Run`, odd first byte); turning it on clears that mark. Read again every minute and when the settings refresh. An MSIX package would use `StartupTask` instead.
 - Settings… (opens the session window on the settings home, §4.5)
 - Exit
 
@@ -284,7 +284,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 ### 4.5 Settings (JSON in `%LOCALAPPDATA%\ClaudeTray\settings.json` + the settings view)
 The model is `AppSettings` in Core. The app watches the file, so hand edits apply at once, also on an open settings page; a file that can't be parsed leaves the current settings.
 
-The settings are a view of the session window (§4.2), opened with its ⚙ or the tray menu's *Settings…* (`SettingsHost`, built with the CommunityToolkit `SettingsCard` controls). Every change saves at once. A **home** lists six sections, each opening **its own page** (drill-in, with a short slide):
+The settings are a view of the session window (§4.2), opened with its ⚙ or the tray menu's *Settings…* (`SettingsHost`, built with the CommunityToolkit `SettingsCard` controls). Every change saves at once. A **home** lists seven sections, each opening **its own page** (drill-in, with a short slide):
 
 | Page | Contents |
 |---|---|
@@ -292,8 +292,9 @@ The settings are a view of the session window (§4.2), opened with its ⚙ or th
 | Tray icon | A **preview of every icon state**, enlarged and named on the taskbar's color, drawn by the same code as the real icon and moving like it; `trayIconStyle`, `animateIcon` |
 | Clicking a session | `rowClickAction`, `markSeenOnTerminalFocus` |
 | Notifications | The notification settings and Do not disturb |
-| Sessions | `endedRetentionSeconds`, `confirmExit` |
-| About | Version and links to the app's files |
+| Claude Code hooks | Install, repair or remove the hook (§5) |
+| General | Start with Windows, `endedRetentionSeconds`, `confirmExit` |
+| About | Version and links to the app's files; *Run setup again* (§4.6) |
 
 A header holds a square back button (40 × 40) and the page's title, centered on its capitals so it lines up with the arrow. The back arrow, Esc and Alt+← go up one level: page → home → sessions. A page's preview stays between the header and the settings, which scroll beneath it; one that moves (the tray icon's) only does so while it is on screen (`ILivePinned`).
 
@@ -309,8 +310,25 @@ Keys (camelCase; booleans are `true` by default unless noted):
 - `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
 - `trayIconStyle` (`buddy` / `simple`; the old name `dynamic` still reads as `buddy`): how the tray icon draws the states (§4.1)
 - `animateIcon`: animate the tray icon (§3.4)
-- Start with Windows (not built yet)
+- `setupCompleted`: the version of the first-run setup that was finished; 0 while it was started but not finished; missing in files from before the setup (§4.6)
+- Start with Windows is **not** in this file: the registry holds it (§4.3), so a change made in Task Manager shows up in the app too.
 - Numbers outside their range are clamped.
+
+### 4.6 First-run setup (agreed and built 2026-12-06, not yet checked live)
+A welcome for someone who just installed the app, in **its own window**: about 640 × 560, centered, Mica, a title bar with the app icon, listed in the taskbar and Alt+Tab. It reuses the settings cards and the tray icon preview. **Step by step**, with Back and Next; every choice saves at once, as in the settings.
+
+1. **Welcome:** the app icon and one sentence on what the app does.
+2. **Connect to Claude Code:** the hook control shared with the settings' *Claude Code hooks* page (§5). It says what it changes (entries added to `~/.claude/settings.json`, a backup first, the user's other hooks left alone), shows the state (not installed, installed, needs repair) and installs or repairs. Claude Code reads its hooks when a session starts (found live, 2026-12-06), so after installing it tells the user to restart the sessions already open. *Skip for now* is allowed, with a warning.
+3. **Start with Windows:** one switch, **on** by default.
+4. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
+5. **Notifications:** the **three switches** (needs you, errors, long turns), a *Send a test notification* button, and a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
+6. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it, another opens the session window.
+
+When it appears: on launch while `setupCompleted` (a number, so a later version can show only new steps) is missing or older. Finish saves it; **closing it midway asks to confirm, then quits Claude Tray; the setup shows again at the next launch** (*Run setup again* just closes). Existing users (a settings file without the value, hooks installed) are marked done quietly and **never see it**. *Run setup again* in About opens it on demand.
+
+Built as `SetupWindow` + `SetupView`; the decision is `FirstRunSetup.Decide` in Core (`setupCompleted`: null in older files, 0 while started, then the setup's version). On a first run Start with Windows is turned on as its step shows (not with *Run setup again*). Otherwise closing a window never ends the app (`DispatcherShutdownMode.OnExplicitShutdown`), and starting it again while the setup is open brings the setup back. Finish closes the window; there is no button to open the session window from it, since that window is placed by the mouse near the tray.
+
+Build order: Start with Windows ✅ → deploying the hook exe from the app's folder + the *Claude Code hooks* settings page (install, repair, remove) ✅ → the setup window ✅ → the first-run check and *Run setup again* ✅.
 
 ---
 
@@ -321,6 +339,10 @@ The app's *Install hooks* command:
 2. **Merges** (never replaces) one entry per event, pointing at the installed `ClaudeTray.Hook.exe`, marked so we can find it again (by exact command path).
 3. Leaves the user's other hooks alone. *Uninstall* removes only our entries.
 4. Detects when our entries are missing or out of date (exe moved) and offers *Repair*.
+
+Where it's done: the session window's empty state, the tray menu, the **Claude Code hooks** settings page and the setup (§4.6). The page and the setup share `HookConnectionControl`: the state (`HookStatusText` in Core, the same words everywhere) with its Install / Repair button, the result of the last action with a link to the backup, and what installing changes. The page adds *Remove* (with a confirmation) and links to Claude Code's settings file and the hook program. The app installs in-process (`HookInstaller.InstallToFile`), not through the hook's `--install`, so it can show the backup and errors (for example a settings file that isn't valid JSON, which is left untouched). After installing, repairing or removing, every place says the same: Claude Code reads its hooks when a session starts, so the sessions already open must be restarted (they keep the old hooks until then). The empty state shows the result under its warning; the tray menu, with nothing on screen, sends it as a notification.
+
+**Deploying the program:** the app carries the hook in a `hook` folder beside its exe; installing first copies it to the fixed place (`HookDeployment`, when the files differ, retrying while Claude Code runs it). At startup a registered hook is replaced when the app carries another version, so an updated app updates its hook. A development build carries none and uses what `tools/dev/deploy-hook.ps1` deployed; putting the hook in that folder is part of packaging. *Remove* leaves the deployed program in place.
 
 Example of the result:
 ```json
@@ -360,7 +382,7 @@ Example of the result:
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
 | **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Verified live (2026-12-04): closing the terminal window → `SessionEnd(other)` → Ended → removed after ~35 s; killing claude.exe → Unresponsive within 2 s → removed after exactly 2 min; Esc at a permission dialog (denial) and Esc while a tool runs → Idle within ~0.7 s via the transcript. Known gaps found: §2.4 items 6 and 7. |
 | **5. Notifications** ✅ | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (295 tests with the approved-permission fix). Verified live (2026-12-04): a toast 5 s after an unanswered permission; none when it's answered within 5 s, when its terminal is in front, or during DND (and none sent late once DND ends); Done toasts only for turns > 30 s; a toast is replaced or withdrawn when the session moves on; clicking it brings up the terminal and marks the session seen. DND was set through `settings.json`, not the tray menu. |
-| **6. Polish** (in progress) | Hook installer UI, settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows, icon set (light/dark, animation) ✅, app icon ✅, packaging (zip or MSIX). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Also checked (2026-12-04): after closing on a settings page the window reopens on the sessions (reopened by starting the exe again, not with the tray icon), and the settings header at 125 % scale (dark theme). Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark; high contrast; the Simple icons on a light taskbar. |
+| **6. Polish** (in progress) | Hook installer UI ✅ (the Claude Code hooks page, §5), settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows ✅, icon set (light/dark, animation) ✅, app icon ✅, packaging (zip or MSIX). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Also checked (2026-12-04): after closing on a settings page the window reopens on the sessions (reopened by starting the exe again, not with the tray icon), and the settings header at 125 % scale (dark theme). Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark; high contrast; the Simple icons on a light taskbar. Start with Windows checked live (2026-12-06). Not yet checked live either: the Claude Code hooks page (install, repair, remove, the backup link), deploying the hook from the app's folder, and the first-run setup (each step, closing midway, Finish, *Run setup again*, an existing user not seeing it). |
 
 ---
 

@@ -28,6 +28,12 @@ internal sealed class SessionActions
     /// <summary>The session window should show the settings.</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Something to tell the user while no window is open (a notification).</summary>
+    public event EventHandler<HookActionResult>? MessageRequested;
+
+    /// <summary>The user asked for the first-run setup again.</summary>
+    public event EventHandler? SetupRequested;
+
     /// <summary>The user chose Exit.</summary>
     public event EventHandler? ExitRequested;
 
@@ -36,6 +42,8 @@ internal sealed class SessionActions
     public void RequestExit() => ExitRequested?.Invoke(this, EventArgs.Empty);
 
     public void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    public void RunSetup() => SetupRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
     /// Click on a row: by default select the session's tab and bring its terminal to the front
@@ -118,6 +126,25 @@ internal sealed class SessionActions
         }
     }
 
+    /// <summary>Opens the folder of a file with the file selected.</summary>
+    public static void ShowInFolder(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+        {
+            OpenFolder(Path.GetDirectoryName(path));
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AppLog.Error("Cannot show the file in its folder", ex);
+        }
+    }
+
     /// <summary>Opens a file with whatever the user opens such files with.</summary>
     public static void OpenFile(string path)
     {
@@ -147,5 +174,12 @@ internal sealed class SessionActions
 
     public void ToggleShowAll() => _hub.ShowAllSessions = !_hub.ShowAllSessions;
 
-    public Task InstallHookAsync() => _hook.InstallAsync();
+    public Task<HookActionResult> InstallHookAsync() => _hook.InstallAsync();
+
+    /// <summary>From the tray menu, where nothing is on screen: the result comes as a notification.</summary>
+    public async Task InstallHookFromMenuAsync()
+    {
+        var result = await _hook.InstallAsync();
+        MessageRequested?.Invoke(this, result);
+    }
 }

@@ -9,7 +9,8 @@
     %LOCALAPPDATA%\Programs\ClaudeTray\hook and runs its own --install, which merges our
     entries into the user settings (with a backup) without touching anything else.
 
-    Re-run it after changing the hook. Running sessions pick up settings changes live.
+    Re-run it after changing the hook. Claude Code reads hooks when a session starts:
+    restart running sessions to pick up a change.
 
 .EXAMPLE
     ./tools/dev/deploy-hook.ps1             # publish + register
