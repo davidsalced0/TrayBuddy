@@ -62,18 +62,7 @@
                         Text="You can skip this for now, but no sessions will show up until the hook is installed. It's also in Settings, under Claude Code hooks." />
                 </StackPanel>
 
-                <!-- 3. Keyboard shortcut -->
-                <StackPanel x:Name="ShortcutStep" Visibility="Collapsed">
-                    <TextBlock Text="Open it from the keyboard" Style="{StaticResource StepTitle}" />
-                    <TextBlock Style="{StaticResource StepText}" Text="A shortcut opens your sessions from any app, and hides them again. Keep the one suggested, or pick keys of your own." />
-                    <ContentPresenter x:Name="ShortcutHost" HorizontalContentAlignment="Stretch" />
-                    <TextBlock
-                        Margin="0,12,0,0"
-                        Style="{StaticResource Note}"
-                        Text="Try it now: press the shortcut to open your sessions at the tray icon, and again to hide them." />
-                </StackPanel>
-
-                <!-- 4. Tray icon -->
+                <!-- 3. Tray icon -->
                 <StackPanel x:Name="IconStep" Visibility="Collapsed" Spacing="3">
                     <TextBlock Text="Pick a tray icon" Style="{StaticResource StepTitle}" />
                     <TextBlock Style="{StaticResource StepText}" Text="The icon shows the most urgent session: its color and its moves tell you what's going on without opening anything." />
@@ -89,7 +78,7 @@
                     </toolkit:SettingsCard>
                 </StackPanel>
 
-                <!-- 5. Notifications -->
+                <!-- 4. Notifications -->
                 <StackPanel x:Name="NotificationsStep" Visibility="Collapsed" Spacing="3">
                     <TextBlock Text="Notifications" Style="{StaticResource StepTitle}" />
                     <TextBlock Style="{StaticResource StepText}" Text="Claude Tray can tell you when a session needs you, even when its terminal is out of sight. Choose what's worth a notification." />
@@ -116,7 +105,7 @@
                     <Button x:Name="TestButton" Margin="0,12,0,0" Content="Send a test notification" Click="OnTestNotification" />
                 </StackPanel>
 
-                <!-- 6. All set -->
+                <!-- 5. All set -->
                 <StackPanel x:Name="DoneStep" Visibility="Collapsed">
                     <TextBlock Text="You're all set" Style="{StaticResource StepTitle}" />
                     <TextBlock x:Name="DoneText" Style="{StaticResource StepText}" />
@@ -135,6 +124,7 @@
                             </toolkit:SettingsCard.HeaderIcon>
                             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
                         </toolkit:SettingsCard>
+                        <ContentPresenter x:Name="ShortcutHost" HorizontalContentAlignment="Stretch" />
                     </StackPanel>
                     <TextBlock
                         Margin="0,16,0,0"
