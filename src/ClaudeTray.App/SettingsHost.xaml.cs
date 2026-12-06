@@ -34,7 +34,11 @@ internal sealed partial class SettingsHost : UserControl
         InitializeComponent();
 
         _pages[SettingsPage.Home] = _home;
-        _home.PageRequested += (_, page) => Navigate(page, forward: true);
+        _home.PageRequested += (_, page) =>
+        {
+            Navigate(page, forward: true);
+            FocusLater(); // the card that opened it is gone with the home
+        };
         settings.Changed += (_, _) => _viewModel.Refresh();
         Navigate(SettingsPage.Home, forward: null);
     }
@@ -99,7 +103,16 @@ internal sealed partial class SettingsHost : UserControl
     }
 
     /// <summary>Gives the view the keyboard, once it is on screen.</summary>
-    public void FocusDefault() => BackButton.Focus(FocusState.Programmatic);
+    public void FocusDefault()
+    {
+        // The page's first control, so Tab and the arrows start where the settings are; Back is one Shift+Tab away.
+        if (FocusManager.FindFirstFocusableElement(PageContent) is UIElement first && first.Focus(FocusState.Programmatic))
+        {
+            return;
+        }
+
+        BackButton.Focus(FocusState.Programmatic);
+    }
 
     /// <summary>"Do not disturb" runs out on its own.</summary>
     public void Tick() => _viewModel.RefreshDoNotDisturb();
@@ -119,10 +132,24 @@ internal sealed partial class SettingsHost : UserControl
         }
     }
 
+    /// <summary>Focuses the page once it is laid out, unless it is off screen.</summary>
+    private void FocusLater() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (_onScreen)
+        {
+            FocusDefault();
+        }
+    });
+
     private void OnBackClick(object sender, RoutedEventArgs e) => GoBack();
 
     private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return; // Esc belongs to the open dialog, menu or list
+        }
+
         args.Handled = true;
         GoBack();
     }

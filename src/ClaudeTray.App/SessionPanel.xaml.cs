@@ -158,6 +158,11 @@ internal sealed partial class SessionPanel : UserControl
 
     private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return; // Esc closes the open menu first
+        }
+
         args.Handled = true;
         _actions.RequestClose();
     }
