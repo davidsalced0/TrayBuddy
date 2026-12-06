@@ -126,7 +126,7 @@ internal sealed partial class TrayPreview : UserControl, ILivePinned
 
     private WriteableBitmap Picture(TrayLook look, int size)
     {
-        using var drawn = StatusIconArt.Draw(look, size, _surroundings, _settings.Current.TrayIconStyle, _frame);
+        using var drawn = StatusIconArt.Draw(look, size, _surroundings, _settings.Current.TrayIconStyle, _settings.Current.AnimateIcon, _frame);
         var data = drawn.LockBits(new System.Drawing.Rectangle(0, 0, size, size), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
         try
         {

@@ -118,11 +118,11 @@ public sealed record AppSettings
 /// <summary>How the tray icon draws the states.</summary>
 public enum TrayIconStyle
 {
-    /// <summary>A turning arc around the Working disc, a pulse for Needs you.</summary>
+    /// <summary>A buddy whose face tells the state; typing dots while working, looking around for Needs you.</summary>
     [JsonStringEnumMemberName("dynamic")]
     Dynamic,
 
-    /// <summary>Plain colored dots and rings; Working and Needs you pulse.</summary>
+    /// <summary>Colored discs and rings with a turning arc and a pulse; plain dots when not animated.</summary>
     [JsonStringEnumMemberName("simple")]
     Simple,
 }

@@ -179,14 +179,14 @@ WinUI 3 has **no built-in NotifyIcon**. Options:
 
 The left-click session window is **our own WinUI `Window`**, not H.NotifyIcon's built-in tray popup, so we control the acrylic backdrop, placement and behavior fully (§4.2).
 
-Icons (since Phase 6) are drawn at runtime from one vector definition (`StatusIconArt`) at the small-icon size of the taskbar's monitor, so no `.ico` files are shipped. One colored disc per state: Working has a spinner arc turning around a smaller disc, Needs you pulses (shrinks a little and brightens), No sessions is a gray ring and Unresponsive a dashed red ring. Animated looks have 8 frames swapped every 150 ms, only while one of them is shown (`animateIcon`, §4.5). Colors come from `StatusPalette` in Core (shared with the session rows), with darker shades and a dark edge on light taskbars. Icons are redrawn when the taskbar mode, high contrast or scale changes (`SystemEvents`, then re-read: `SystemUsesLightTheme`, the taskbar's DPI).
+Icons (since Phase 6) are drawn at runtime from one vector definition (`StatusIconArt`) at the small-icon size of the taskbar's monitor, so no `.ico` files are shipped. The default icon is a **buddy**, a rounded head in the state's color whose face tells the state: tall open eyes when idle, three jumping dots while working (as a chat shows someone writing), wide eyes that look left, stop, look right, stop and rest when a session needs you, happy arcs when done, crosses on error. No sessions is a hollow gray head with closed eyes, Unresponsive a dashed red one with dot eyes. High contrast adds a solid edge. Animated looks have a cycle of 24 frames swapped every 150 ms (the shorter movements repeat every 8), only while one of them is shown (`animateIcon`, §4.5). Colors come from `StatusPalette` in Core (shared with the session rows), with darker shades on light taskbars (the Simple dots also keep a dark edge). Icons are redrawn when the taskbar mode, high contrast or scale changes (`SystemEvents`, then re-read: `SystemUsesLightTheme`, the taskbar's DPI).
 
 ---
 
 ## 4. UI / UX
 
 ### 4.1 Tray icon
-- **Picture:** the state discs and animations described in §3.4. That is the **Dynamic** style, the default. The **Simple** style (`trayIconStyle`, §4.5) is the plain dots and rings first used, with no spinner arc: Working and Needs you both pulse. Both follow the taskbar's colors and high contrast, and both stay still with `animateIcon` off.
+- **Picture:** the buddy and its animations described in §3.4. That is the **Dynamic** style, the default. The **Simple** style (`trayIconStyle`, §4.5) is colored discs and rings: a spinner arc turns around a smaller disc while working and the disc pulses for Needs you. With `animateIcon` off it is the plain dots and rings first used. Both follow the taskbar's colors and high contrast, and both stay still with `animateIcon` off.
 - **Hover tooltip:** aggregate summary.
 - **Left click:** opens or closes the **session window** (§4.2).
 - **Right click:** command menu (§4.3). No session list there any more.

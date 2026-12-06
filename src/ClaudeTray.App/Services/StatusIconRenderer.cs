@@ -13,18 +13,18 @@ namespace ClaudeTray.App.Services;
 /// </summary>
 internal sealed partial class StatusIconRenderer : IDisposable
 {
-    private Dictionary<(TrayIconStyle Style, TrayLook Look, int Frame), Icon> _cache = [];
+    private Dictionary<(TrayIconStyle Style, bool Animated, TrayLook Look, int Frame), Icon> _cache = [];
     private IconSurroundings _surroundings = CurrentSurroundings();
     private int _size = CurrentSize();
 
-    public Icon Get(TrayIconStyle style, TrayLook look, int frame = 0)
+    public Icon Get(TrayIconStyle style, bool animated, TrayLook look, int frame = 0)
     {
-        if (!_cache.TryGetValue((style, look, frame), out var icon))
+        if (!_cache.TryGetValue((style, animated, look, frame), out var icon))
         {
-            using var bitmap = StatusIconArt.Draw(look, _size, _surroundings, style, frame);
+            using var bitmap = StatusIconArt.Draw(look, _size, _surroundings, style, animated, frame);
             // Icon.FromHandle doesn't own the handle; Release() destroys it explicitly.
             icon = Icon.FromHandle(bitmap.GetHicon());
-            _cache[(style, look, frame)] = icon;
+            _cache[(style, animated, look, frame)] = icon;
         }
 
         return icon;
@@ -75,7 +75,7 @@ internal sealed partial class StatusIconRenderer : IDisposable
         return size > 0 ? size : 16;
     }
 
-    private static void Release(Dictionary<(TrayIconStyle, TrayLook, int), Icon> icons)
+    private static void Release(Dictionary<(TrayIconStyle, bool, TrayLook, int), Icon> icons)
     {
         foreach (var icon in icons.Values)
         {
@@ -85,7 +85,7 @@ internal sealed partial class StatusIconRenderer : IDisposable
         }
     }
 
-    private sealed class Retired(Dictionary<(TrayIconStyle, TrayLook, int), Icon> icons) : IDisposable
+    private sealed class Retired(Dictionary<(TrayIconStyle, bool, TrayLook, int), Icon> icons) : IDisposable
     {
         public void Dispose() => Release(icons);
     }

@@ -102,8 +102,8 @@ internal sealed class SettingsViewModel : ObservableObject
     public bool AnimateIcon { get => S.AnimateIcon; set => Set(s => s with { AnimateIcon = value }); }
 
     public string AnimateIconDescription => S.TrayIconStyle == TrayIconStyle.Simple
-        ? "A pulse while a session is working or needs you"
-        : "A turning arc while working, a pulse while a session needs you";
+        ? "A turning arc while working, a pulse while a session needs you; off shows plain dots"
+        : "Jumping dots while working, eyes that look around when a session needs you";
 
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s with { ConfirmExit = value }); }
 
