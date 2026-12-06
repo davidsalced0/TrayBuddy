@@ -1,29 +1,41 @@
-using System.Diagnostics;
+using System.Text.Json;
 using ClaudeTray.Core.Ipc;
 
 namespace ClaudeTray.App.Services;
 
-/// <summary>Is the hook deployed, and registered in the user's Claude Code settings?</summary>
+/// <summary>What came of installing, repairing or removing the hook, in words for the user.</summary>
+internal sealed record HookActionResult(bool Succeeded, string Message, string? BackupPath = null);
+
+/// <summary>
+/// Is the hook deployed, and registered in the user's Claude Code settings (PLAN.md §5)? Installs,
+/// repairs and removes it: installing first copies the hook the app carries to its fixed place.
+/// </summary>
 internal sealed class HookStatusService
 {
-    /// <summary>The exe isn't at <see cref="AppPaths.HookExecutablePath"/> (not deployed yet).</summary>
+    /// <summary>The copy carried beside the app. A development build has none (tools/dev/deploy-hook.ps1 deploys it).</summary>
+    public static string BundledPath { get; } = HookDeployment.BundledPath(AppContext.BaseDirectory);
+
+    /// <summary>There is no hook to register: none at <see cref="AppPaths.HookExecutablePath"/> and none beside the app.</summary>
     public bool ExecutableMissing { get; private set; }
 
     public HookInstallState State { get; private set; } = HookInstallState.Installed;
+
+    /// <summary>An install or removal is running.</summary>
+    public bool IsBusy { get; private set; }
 
     public event EventHandler? Changed;
 
     /// <summary>Reads ~/.claude/settings.json; cheap enough to call whenever the window opens.</summary>
     public void Refresh()
     {
-        var missing = !File.Exists(AppPaths.HookExecutablePath);
+        var missing = !File.Exists(AppPaths.HookExecutablePath) && !File.Exists(BundledPath);
         HookInstallState state;
         try
         {
             var json = File.Exists(HookInstaller.UserSettingsPath) ? File.ReadAllText(HookInstaller.UserSettingsPath) : null;
             state = HookInstaller.Check(json, AppPaths.HookExecutablePath);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Error("Cannot read Claude Code settings", ex);
             return;
@@ -37,38 +49,84 @@ internal sealed class HookStatusService
         }
     }
 
-    /// <summary>Registers the deployed hook (install or repair) by running its own --install.</summary>
-    public async Task InstallAsync()
+    /// <summary>
+    /// After the app was updated: if the hook is registered and the app carries another version of
+    /// it, the deployed copy is replaced, so Claude Code runs the hook that matches the app.
+    /// </summary>
+    public async Task UpdateDeployedCopyAsync()
     {
-        if (!File.Exists(AppPaths.HookExecutablePath))
+        if (State == HookInstallState.NotInstalled || !File.Exists(AppPaths.HookExecutablePath))
         {
-            AppLog.Error($"Cannot install: {AppPaths.HookExecutablePath} not found");
             return;
         }
 
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(AppPaths.HookExecutablePath, "--install")
+            var result = await Task.Run(() => HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath));
+            if (result == HookDeployResult.Copied)
             {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            });
-            if (process is null)
-            {
-                return;
+                AppLog.Info($"Updated the hook at {AppPaths.HookExecutablePath}");
             }
-
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            await process.WaitForExitAsync(timeout.Token);
-            AppLog.Info($"Hook --install exited with {process.ExitCode}");
         }
-        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AppLog.Error("Hook --install failed", ex);
+            AppLog.Error("Cannot update the deployed hook", ex);
+        }
+    }
+
+    /// <summary>Install or repair: copies the hook to its fixed place, then registers it for every event.</summary>
+    public Task<HookActionResult> InstallAsync() => RunAsync(() =>
+    {
+        HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath);
+        if (!File.Exists(AppPaths.HookExecutablePath))
+        {
+            return new HookActionResult(false, "The hook program wasn't found. Reinstall Claude Tray, then try again.");
         }
 
+        var backup = HookInstaller.InstallToFile(HookInstaller.UserSettingsPath, AppPaths.HookExecutablePath);
+        AppLog.Info($"Hook installed in {HookInstaller.UserSettingsPath}" + (backup is null ? "" : $", backup {backup}"));
+        return new HookActionResult(true, "Connected. Claude Code sessions now report to Claude Tray.", backup);
+    }, "install");
+
+    /// <summary>Takes our entries out of Claude Code's settings. The deployed program is left in place.</summary>
+    public Task<HookActionResult> RemoveAsync() => RunAsync(() =>
+    {
+        var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath);
+        AppLog.Info("Hook removed" + (backup is null ? "" : $", backup {backup}"));
+        return new HookActionResult(true, "Removed. Claude Code sessions no longer report to Claude Tray.", backup);
+    }, "remove");
+
+    private async Task<HookActionResult> RunAsync(Func<HookActionResult> action, string what)
+    {
+        if (IsBusy)
+        {
+            return new HookActionResult(false, "Already working on it.");
+        }
+
+        IsBusy = true;
+        Changed?.Invoke(this, EventArgs.Empty);
+        HookActionResult result;
+        try
+        {
+            result = await Task.Run(action);
+        }
+        catch (JsonException ex)
+        {
+            AppLog.Error($"Cannot {what} the hook: Claude Code settings aren't valid JSON", ex);
+            result = new HookActionResult(false, $"{HookInstaller.UserSettingsPath} isn't valid JSON, so it was left as it is. Fix it, then try again.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Error($"Cannot {what} the hook", ex);
+            result = new HookActionResult(false, $"Couldn't {what} the hook: {ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
         Refresh();
+        return result;
     }
 }

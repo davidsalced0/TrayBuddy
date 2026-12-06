@@ -74,6 +74,7 @@ public partial class App : Application
         _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
 
         _hook.Refresh();
+        _ = _hook.UpdateDeployedCopyAsync();
         _hookTimer = ui.CreateTimer();
         _hookTimer.Interval = TimeSpan.FromSeconds(60);
         _hookTimer.Tick += (_, _) =>

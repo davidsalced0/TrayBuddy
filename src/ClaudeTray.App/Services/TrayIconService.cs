@@ -204,7 +204,7 @@ internal sealed class TrayIconService : IDisposable
     private void RefreshHookItem()
     {
         (_hookItem.Text, _hookItem.IsEnabled) = _hookStatus.ExecutableMissing
-            ? ("Claude Code hook not deployed", false)
+            ? ("Claude Code hook missing", false)
             : _hookStatus.State switch
             {
                 HookInstallState.NotInstalled => ("Install Claude Code hook", true),
