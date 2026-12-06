@@ -53,7 +53,7 @@ internal sealed class SessionWindow : Window
     private int _switch; // numbers those changes, so that a newer one, or hiding, ends the older
     private PointInt32 _anchor;
     private PointInt32? _nextAnchor; // where the next opening goes when not at the mouse pointer
-    private bool _openedByShortcut;
+    private bool _openedByKeyboard;
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
     public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup, HotkeyService hotkeys)
@@ -114,12 +114,12 @@ internal sealed class SessionWindow : Window
         }
     }
 
-
     /// <summary>
-    /// The keyboard shortcut: opens the sessions at <paramref name="anchor"/> (the tray icon), or
-    /// hides the window if it is open. No reopen guard: a shortcut doesn't take the focus away first.
+    /// From the keyboard (the shortcut, or Enter on the tray icon): opens the sessions at
+    /// <paramref name="anchor"/> (the tray icon) with the first row focused, or hides the window if it
+    /// is open. No reopen guard: the keyboard does not take the focus away first.
     /// </summary>
-    public void ToggleFromShortcut(PointInt32? anchor)
+    public void ToggleFromKeyboard(PointInt32? anchor)
     {
         if (IsOpen)
         {
@@ -128,7 +128,7 @@ internal sealed class SessionWindow : Window
         }
 
         _nextAnchor = anchor;
-        _openedByShortcut = true;
+        _openedByKeyboard = true;
         ShowSessions();
     }
 
@@ -237,8 +237,8 @@ internal sealed class SessionWindow : Window
             return;
         }
 
-        var keyboard = _openedByShortcut;
-        _openedByShortcut = false;
+        var keyboard = _openedByKeyboard;
+        _openedByKeyboard = false;
         if (_inSettings)
         {
             _settingsHost.FocusDefault();

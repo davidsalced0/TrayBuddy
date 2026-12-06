@@ -81,7 +81,8 @@ public partial class App : Application
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
         _tray = new TrayIconService(_hub, _hook, _settings, startup, _hotkeys, actions, _window.Toggle);
-        _hotkeys.Pressed += (_, _) => _window.ToggleFromShortcut(_tray.IconLocation());
+        _hotkeys.Pressed += (_, _) => _window.ToggleFromKeyboard(_tray.IconLocation());
+        _tray.KeyboardSelected += (_, _) => _window.ToggleFromKeyboard(_tray.IconLocation());
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
         actions.MessageRequested += (_, result) => _toasts.ShowMessage(result.Title, result.Message);

@@ -36,6 +36,7 @@ internal sealed class TrayIconService : IDisposable
     private TrayIconStyle _currentStyle;
     private bool _currentAnimated;
     private int _frame;
+    private long _lastKeyboardSelect = -1000;
 
     public TrayIconService(SessionHub hub, HookStatusService hookStatus, SettingsService settings, StartupService startup, HotkeyService hotkeys, SessionActions actions, Action toggleWindow)
     {
@@ -112,12 +113,28 @@ internal sealed class TrayIconService : IDisposable
         Refresh();
         RefreshHookItem();
         _taskbarIcon.ForceCreate(enablesEfficiencyMode: false);
+
+        // Win+B, the arrows to the icon, then Enter or Space: the library only reports it.
+        _taskbarIcon.TrayIcon.MessageWindow.KeyboardEventReceived += (_, args) =>
+        {
+            // Windows can report one Enter twice; a second one right after would close the window again.
+            var now = Environment.TickCount64;
+            if (args.KeyboardEvent is H.NotifyIcon.Core.KeyboardEvent.KeySelect or H.NotifyIcon.Core.KeyboardEvent.Select
+                && now - _lastKeyboardSelect > 300)
+            {
+                _lastKeyboardSelect = now;
+                _ui.TryEnqueue(() => KeyboardSelected?.Invoke(this, EventArgs.Empty));
+            }
+        };
         _hub.Changed += (_, _) => Refresh();
         _settings.Changed += (_, _) => Refresh();
         _hookStatus.Changed += (_, _) => RefreshHookItem();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
+
+    /// <summary>The icon was chosen with the keyboard (Enter or Space after Win+B).</summary>
+    public event EventHandler? KeyboardSelected;
 
     /// <summary>Where the icon is on screen (or the notification area, if it's hidden); null without a taskbar.</summary>
     public Windows.Graphics.PointInt32? IconLocation() =>
