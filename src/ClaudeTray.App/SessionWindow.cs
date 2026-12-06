@@ -312,6 +312,7 @@ internal sealed class SessionWindow : Window
             return;
         }
         IsOpen = false;
+        OpenPopups.CloseDialogs(Content.XamlRoot);
         SetView(_switchingTo ?? _inSettings); // a view change under way ends here, fully shown
         _settingsHost.OnScreen = false;
         _clock.Stop();
