@@ -110,6 +110,10 @@ internal sealed class TrayIconService : IDisposable
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
 
+    /// <summary>Where the icon is on screen (or the notification area, if it's hidden); null without a taskbar.</summary>
+    public Windows.Graphics.PointInt32? IconLocation() =>
+        Interop.TrayIconLocator.Find(_taskbarIcon.TrayIcon.WindowHandle, _taskbarIcon.TrayIcon.Id);
+
     public void Dispose()
     {
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // static events: they would keep us alive

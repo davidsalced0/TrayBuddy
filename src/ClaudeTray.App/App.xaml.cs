@@ -31,6 +31,7 @@ public partial class App : Application
     private TerminalFocusWatcher? _focusWatcher;
     private StartupService? _startup;
     private SetupWindow? _setup;
+    private HotkeyService? _hotkeys;
     private bool _exiting;
 
     public App()
@@ -79,6 +80,8 @@ public partial class App : Application
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
         _tray = new TrayIconService(_hub, _hook, _settings, startup, actions, _window.Toggle);
+        _hotkeys = new HotkeyService(_settings);
+        _hotkeys.Pressed += (_, _) => _window.ToggleFromShortcut(_tray.IconLocation());
         _toasts = new ToastService(_hub, _settings, ui);
         _toasts.Invoked += async (_, sessionId) => await actions.ActivateFromNotificationAsync(sessionId);
         actions.MessageRequested += (_, result) => _toasts.ShowMessage(result.Title, result.Message);
@@ -93,6 +96,7 @@ public partial class App : Application
             // Both can change outside the app: Claude Code's settings, and Task Manager's startup apps.
             _hook.Refresh();
             startup.Refresh();
+            _hotkeys.Retry(); // the app that had the shortcut may have let go of it
         };
         _hookTimer.Start();
 
@@ -205,6 +209,7 @@ public partial class App : Application
         _toasts?.Dispose();
         _focusWatcher?.Dispose();
         _tray?.Dispose();
+        _hotkeys?.Dispose();
         _setup?.CloseWithoutAsking();
         _window?.Close();
         _settings?.Dispose();

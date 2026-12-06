@@ -52,6 +52,7 @@ internal sealed class SessionWindow : Window
     private bool? _switchingTo; // the view the open window is changing to, while it does
     private int _switch; // numbers those changes, so that a newer one, or hiding, ends the older
     private PointInt32 _anchor;
+    private PointInt32? _nextAnchor; // where the next opening goes when not at the mouse pointer
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
     public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup)
@@ -112,6 +113,22 @@ internal sealed class SessionWindow : Window
         }
     }
 
+
+    /// <summary>
+    /// The keyboard shortcut: opens the sessions at <paramref name="anchor"/> (the tray icon), or
+    /// hides the window if it is open. No reopen guard: a shortcut doesn't take the focus away first.
+    /// </summary>
+    public void ToggleFromShortcut(PointInt32? anchor)
+    {
+        if (IsOpen)
+        {
+            Hide();
+            return;
+        }
+
+        _nextAnchor = anchor;
+        ShowSessions();
+    }
 
     /// <summary>Opens, or switches, to the sessions.</summary>
     public void ShowSessions()
@@ -236,8 +253,17 @@ internal sealed class SessionWindow : Window
             return;
         }
 
-        NativeMethods.GetCursorPos(out var cursor);
-        _anchor = new PointInt32(cursor.X, cursor.Y);
+        if (_nextAnchor is { } anchor)
+        {
+            _anchor = anchor;
+        }
+        else
+        {
+            NativeMethods.GetCursorPos(out var cursor);
+            _anchor = new PointInt32(cursor.X, cursor.Y);
+        }
+
+        _nextAnchor = null;
 
         _hook.Refresh();
         SampleMemory();
