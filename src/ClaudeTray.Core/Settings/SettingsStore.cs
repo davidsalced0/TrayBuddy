@@ -23,8 +23,14 @@ public static class SettingsStore
         }
     }
 
+    // Written for people to read and edit: "Ctrl+Alt+Shift+K", not "Ctrl+Alt…". The file is local, never put in HTML.
+    private static readonly AppSettingsJsonContext Writer = new(new JsonSerializerOptions(AppSettingsJsonContext.Default.Options)
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    });
+
     public static string Serialize(AppSettings settings) =>
-        JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings);
+        JsonSerializer.Serialize(settings, Writer.AppSettings);
 
     /// <summary>
     /// Reads the file for a live reload. A missing file gives the defaults; one that can't be read or

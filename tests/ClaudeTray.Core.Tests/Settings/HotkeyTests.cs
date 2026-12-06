@@ -76,6 +76,7 @@ public sealed class HotkeyTests
         Assert.Equal("Ctrl+Alt+Shift+K", settings.Shortcut);
 
         var json = SettingsStore.Serialize(new AppSettings { ShortcutEnabled = false, Shortcut = "Win+Alt+K" });
+        Assert.Contains("\"Win+Alt+K\"", json, StringComparison.Ordinal); // readable, not Win+Alt+K
         var back = SettingsStore.Parse(json);
         Assert.False(back.ShortcutEnabled);
         Assert.Equal("Win+Alt+K", back.Shortcut);
