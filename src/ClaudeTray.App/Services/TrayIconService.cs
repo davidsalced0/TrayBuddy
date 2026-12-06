@@ -117,9 +117,10 @@ internal sealed class TrayIconService : IDisposable
         // Win+B, the arrows to the icon, then Enter or Space: the library only reports it.
         _taskbarIcon.TrayIcon.MessageWindow.KeyboardEventReceived += (_, args) =>
         {
+            // Only KeySelect: Windows also reports a plain left click as Select, which the click command already handles.
             // Windows can report one Enter twice; a second one right after would close the window again.
             var now = Environment.TickCount64;
-            if (args.KeyboardEvent is H.NotifyIcon.Core.KeyboardEvent.KeySelect or H.NotifyIcon.Core.KeyboardEvent.Select
+            if (args.KeyboardEvent == H.NotifyIcon.Core.KeyboardEvent.KeySelect
                 && now - _lastKeyboardSelect > 300)
             {
                 _lastKeyboardSelect = now;
