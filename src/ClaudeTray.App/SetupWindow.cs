@@ -42,6 +42,7 @@ internal sealed class SetupWindow : Window
             Finished = true;
             Close();
         };
+        _view.CloseRequested += (_, _) => Close(); // Esc: asks first, like the close button
         AppWindow.Closing += OnClosing;
 
         Title = "Claude Tray setup";
@@ -98,7 +99,8 @@ internal sealed class SetupWindow : Window
         }
 
         args.Cancel = true;
-        if (_asking || _view.XamlRoot is null)
+        // Only one dialog at a time: with the shortcut dialog open, the window stays.
+        if (_asking || _view.XamlRoot is null || OpenPopups.TakeEscape(_view.XamlRoot))
         {
             return;
         }

@@ -5,6 +5,7 @@ using ClaudeTray.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace ClaudeTray.App;
@@ -53,6 +54,9 @@ internal sealed partial class SetupView : UserControl
 
     /// <summary>Finish was clicked on the last step.</summary>
     public event EventHandler? Finished;
+
+    /// <summary>Esc was pressed: the window closes, asking first if it has to.</summary>
+    public event EventHandler? CloseRequested;
 
     public SettingsViewModel Settings { get; }
 
@@ -170,6 +174,28 @@ internal sealed partial class SetupView : UserControl
 
         ShowStep(_step + 1, forward: true);
         FocusDefault();
+    }
+
+    private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return;
+        }
+
+        args.Handled = true;
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (OpenPopups.TakeEscape(XamlRoot))
+        {
+            return;
+        }
+
+        args.Handled = true;
+        OnBack(sender, new RoutedEventArgs());
     }
 
     private void OnBack(object sender, RoutedEventArgs e)

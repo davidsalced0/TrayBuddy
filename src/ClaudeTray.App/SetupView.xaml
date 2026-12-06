@@ -21,7 +21,11 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto" KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
+            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
+        </Grid.KeyboardAccelerators>
         <!-- The title bar area, so the Mica backdrop reaches the top. -->
         <Grid x:Name="TitleBar" Height="40" ColumnDefinitions="Auto,*">
             <Image x:Name="TitleIcon" Width="16" Height="16" Margin="16,0,0,0" VerticalAlignment="Center" />
