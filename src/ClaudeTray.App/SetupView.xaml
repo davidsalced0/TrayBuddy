@@ -15,6 +15,11 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
+        <Style x:Key="SectionHeading" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Margin" Value="2,24,0,6" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+            <Setter Property="CharacterSpacing" Value="60" />
+        </Style>
         <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -57,19 +62,7 @@
                         Text="You can skip this for now, but no sessions will show up until the hook is installed. It's also in Settings, under Claude Code hooks." />
                 </StackPanel>
 
-                <!-- 3. Start with Windows -->
-                <StackPanel x:Name="StartupStep" Visibility="Collapsed" Spacing="3">
-                    <TextBlock Text="Start with Windows" Style="{StaticResource StepTitle}" />
-                    <TextBlock Style="{StaticResource StepText}" Text="Claude Tray can only show your sessions while it runs. Starting it when you sign in means you never have to think about it." />
-                    <toolkit:SettingsCard Header="Start with Windows" Description="Open in the tray when you sign in">
-                        <toolkit:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE7E8;" />
-                        </toolkit:SettingsCard.HeaderIcon>
-                        <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
-                    </toolkit:SettingsCard>
-                </StackPanel>
-
-                <!-- 4. Keyboard shortcut -->
+                <!-- 3. Keyboard shortcut -->
                 <StackPanel x:Name="ShortcutStep" Visibility="Collapsed">
                     <TextBlock Text="Open it from the keyboard" Style="{StaticResource StepTitle}" />
                     <TextBlock Style="{StaticResource StepText}" Text="A shortcut opens your sessions from any app, and hides them again. Keep the one suggested, or pick keys of your own." />
@@ -80,7 +73,7 @@
                         Text="Try it now: press the shortcut to open your sessions at the tray icon, and again to hide them." />
                 </StackPanel>
 
-                <!-- 5. Tray icon -->
+                <!-- 4. Tray icon -->
                 <StackPanel x:Name="IconStep" Visibility="Collapsed" Spacing="3">
                     <TextBlock Text="Pick a tray icon" Style="{StaticResource StepTitle}" />
                     <TextBlock Style="{StaticResource StepText}" Text="The icon shows the most urgent session: its color and its moves tell you what's going on without opening anything." />
@@ -96,7 +89,7 @@
                     </toolkit:SettingsCard>
                 </StackPanel>
 
-                <!-- 6. Notifications -->
+                <!-- 5. Notifications -->
                 <StackPanel x:Name="NotificationsStep" Visibility="Collapsed" Spacing="3">
                     <TextBlock Text="Notifications" Style="{StaticResource StepTitle}" />
                     <TextBlock Style="{StaticResource StepText}" Text="Claude Tray can tell you when a session needs you, even when its terminal is out of sight. Choose what's worth a notification." />
@@ -123,7 +116,7 @@
                     <Button x:Name="TestButton" Margin="0,12,0,0" Content="Send a test notification" Click="OnTestNotification" />
                 </StackPanel>
 
-                <!-- 7. All set -->
+                <!-- 6. All set -->
                 <StackPanel x:Name="DoneStep" Visibility="Collapsed">
                     <TextBlock Text="You're all set" Style="{StaticResource StepTitle}" />
                     <TextBlock x:Name="DoneText" Style="{StaticResource StepText}" />
@@ -133,18 +126,22 @@
                         </toolkit:SettingsCard.HeaderIcon>
                         <Button Content="Open taskbar settings" Click="OnOpenTaskbarSettings" />
                     </toolkit:SettingsCard>
+
+                    <TextBlock Text="YOUR PREFERENCES" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+                    <StackPanel Spacing="3">
+                        <toolkit:SettingsCard Header="Start with Windows" Description="Open in the tray when you sign in, so your sessions always show">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7E8;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
+                        </toolkit:SettingsCard>
+                    </StackPanel>
                     <TextBlock
                         Margin="0,16,0,0"
                         Style="{StaticResource Note}"
                         Text="Everything you chose here can be changed later in Settings: click the icon, then the gear at the bottom." />
 
-                    <TextBlock
-                        Text="TIPS"
-                        Margin="2,24,0,6"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                        CharacterSpacing="60"
-                        AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="TIPS" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
                     <StackPanel Spacing="3">
                         <toolkit:SettingsCard Header="Choose what each session shows" Description="Git branch, uncommitted changes, memory, timers and more. Turn each on or off in Settings, under Session list.">
                             <toolkit:SettingsCard.HeaderIcon>

@@ -11,8 +11,8 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace ClaudeTray.App;
 
 /// <summary>
-/// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, start with
-/// Windows, keyboard shortcut, tray icon, notifications, all set. Every choice saves at once, as in the settings.
+/// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, keyboard shortcut,
+/// tray icon, notifications, all set (with Start with Windows). Every choice saves at once, as in the settings.
 /// </summary>
 internal sealed partial class SetupView : UserControl
 {
@@ -36,7 +36,7 @@ internal sealed partial class SetupView : UserControl
         _firstRun = firstRun;
         InitializeComponent();
 
-        _steps = [WelcomeStep, HookStep, StartupStep, ShortcutStep, IconStep, NotificationsStep, DoneStep];
+        _steps = [WelcomeStep, HookStep, ShortcutStep, IconStep, NotificationsStep, DoneStep];
         Pips.NumberOfPages = _steps.Length;
 
         var picture = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png");
@@ -100,9 +100,10 @@ internal sealed partial class SetupView : UserControl
             _steps[i].Visibility = i == step ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        if (_steps[step] == StartupStep && _firstRun && !_startupOffered)
+        if (_steps[step] == DoneStep && _firstRun && !_startupOffered)
         {
-            // On by default: turned on as the step shows, so the switch says what will happen.
+            // On by default: turned on as the last step shows, so the switch says what will happen.
+            // Not sooner: someone who quits the setup halfway never saw the switch.
             _startupOffered = true;
             if (!Settings.StartWithWindows)
             {
