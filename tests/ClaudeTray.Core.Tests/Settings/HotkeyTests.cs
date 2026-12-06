@@ -7,9 +7,9 @@ public sealed class HotkeyTests
     private const HotkeyModifiers CtrlAlt = HotkeyModifiers.Control | HotkeyModifiers.Alt;
 
     [Fact]
-    public void The_default_is_ctrl_alt_shift_c()
+    public void The_default_is_ctrl_alt_shift_k()
     {
-        Assert.Equal("Ctrl+Alt+Shift+C", Hotkey.Default.ToString());
+        Assert.Equal("Ctrl+Alt+Shift+K", Hotkey.Default.ToString());
         Assert.Equal(HotkeyVerdict.Allowed, Hotkey.Default.Verdict);
     }
 
@@ -73,7 +73,7 @@ public sealed class HotkeyTests
     {
         var settings = SettingsStore.Parse("{}");
         Assert.True(settings.ShortcutEnabled);
-        Assert.Equal("Ctrl+Alt+Shift+C", settings.Shortcut);
+        Assert.Equal("Ctrl+Alt+Shift+K", settings.Shortcut);
 
         var json = SettingsStore.Serialize(new AppSettings { ShortcutEnabled = false, Shortcut = "Win+Alt+K" });
         var back = SettingsStore.Parse(json);

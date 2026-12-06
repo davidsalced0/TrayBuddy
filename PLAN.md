@@ -232,7 +232,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Created once, then shown and hidden (opens instantly, keeps scroll position). It always opens on the sessions, even when it was closed from the settings.
 - **Updates live** while open. Elapsed times tick every second, only while it's visible.
 - **Opening it changes no state.** Done rows stay green until you click them.
-- Keyboard (§4.7): the **shortcut** (Ctrl+Alt+Shift+C by default) or Enter on the tray icon opens it at the icon and hides it again. The first session has the focus when it opens. The list is one Tab stop: the arrow keys, Home and End move between rows, Enter acts like a click, Shift+F10 opens a row's menu, Ctrl+, opens the settings and Esc closes. Rows have screen-reader names, which include their details in words.
+- Keyboard (§4.7): the **shortcut** (Ctrl+Alt+Shift+K by default) or Enter on the tray icon opens it at the icon and hides it again. The first session has the focus when it opens. The list is one Tab stop: the arrow keys, Home and End move between rows, Enter acts like a click, Shift+F10 opens a row's menu, Ctrl+, opens the settings and Esc closes. Rows have screen-reader names, which include their details in words.
 
 #### Content
 - **Header:** "Claude Code" and the same summary as the tooltip.
@@ -311,7 +311,7 @@ Keys (camelCase; booleans are `true` by default unless noted):
 - `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
 - `trayIconStyle` (`buddy` / `simple`; the old name `dynamic` still reads as `buddy`): how the tray icon draws the states (§4.1)
 - `animateIcon`: animate the tray icon (§3.4)
-- `shortcutEnabled`, `shortcut` (`"Ctrl+Alt+Shift+C"`): the system-wide shortcut that opens and hides the session list (§4.7)
+- `shortcutEnabled`, `shortcut` (`"Ctrl+Alt+Shift+K"`): the system-wide shortcut that opens and hides the session list (§4.7)
 - `setupCompleted`: the version of the first-run setup that was finished; 0 while it was started but not finished; missing in files from before the setup (§4.6)
 - Start with Windows is **not** in this file: the registry holds it (§4.3), so a change made in Task Manager shows up in the app too.
 - Numbers outside their range are clamped.
@@ -334,11 +334,11 @@ Built as `SetupWindow` + `SetupView`; the decision is `FirstRunSetup.Decide` in 
 Build order: Start with Windows ✅ → deploying the hook exe from the app's folder + the *Claude Code hooks* settings page (install, repair, remove) ✅ → the setup window ✅ → the first-run check and *Run setup again* ✅.
 
 ### 4.7 Keyboard (agreed and built 2026-12-06, not yet checked live)
-**The shortcut.** A system-wide shortcut opens the session list at the tray icon and hides it again; on by default, **Ctrl+Alt+Shift+C**. Why that one: Win+… shortcuts belong to Windows, which keeps claiming new ones; Ctrl+Shift+… are used by many apps, terminals and editors first, and a global shortcut takes the keys from all of them; Ctrl+Alt+… is AltGr on many keyboards (AltGr+E is €, AltGr+2 is @ on a Spanish one). Three modifiers are rarely bound by apps.
-- `Hotkey` in Core (tested) reads and writes `"Ctrl+Alt+Shift+C"` and judges a shortcut: **at least two modifiers**; a warning for Ctrl+Alt alone (AltGr) and for the Windows key. Keys: letters, digits, F1–F24, Space and the navigation keys; no punctuation, whose key differs per layout.
+**The shortcut.** A system-wide shortcut opens the session list at the tray icon and hides it again; on by default, **Ctrl+Alt+Shift+K**. Why that one: Win+… shortcuts belong to Windows, which keeps claiming new ones; Ctrl+Shift+… are used by many apps, terminals and editors first, and a global shortcut takes the keys from all of them; Ctrl+Alt+… is AltGr on many keyboards (AltGr+E is €, AltGr+2 is @ on a Spanish one). Three modifiers are rarely bound by apps. It was Ctrl+Alt+Shift+C at first ("C for Claude"), but on the development PC something swallowed that combination before Windows delivered it, while K arrived (found live 2026-12-06).
+- `Hotkey` in Core (tested) reads and writes `"Ctrl+Alt+Shift+K"` and judges a shortcut: **at least two modifiers**; a warning for Ctrl+Alt alone (AltGr) and for the Windows key. Keys: letters, digits, F1–F24, Space and the navigation keys; no punctuation, whose key differs per layout.
 - `HotkeyService` registers it with `RegisterHotKey` on a hidden message-only window (`HotkeyWindow`). If another app has it, the General page warns, the tray menu shows no shortcut, and it is tried again every minute. Windows lets the app that gets a hotkey take the foreground, so the window comes up in front.
 - The window opens at the tray icon (`Shell_NotifyIconGetRect`), or at the notification area when the icon is behind the ^ arrow, with the first session focused and its focus rectangle shown.
-- **Changing it:** a key-cap button opens a dialog that records the keys pressed and says at once whether they can be used: *Available*, *Available, with a catch* (the warnings above), *Already in use* (it registers the shortcut for a moment to know), or not allowed. *Use default* puts Ctrl+Alt+Shift+C back. The shortcut is let go of while the dialog is open, so it can be pressed in it. Tab, Enter, Space and Esc on their own still work the dialog.
+- **Changing it:** a key-cap button opens a dialog that records the keys pressed and says at once whether they can be used: *Available*, *Available, with a catch* (the warnings above), *Already in use* (it registers the shortcut for a moment to know), or not allowed. *Use default* puts Ctrl+Alt+Shift+K back. The shortcut is let go of while the dialog is open, so it can be pressed in it. Tab, Enter, Space and Esc on their own still work the dialog.
 - Shown on the General settings page and as a setup step (§4.6).
 
 **Moving around without a mouse.**

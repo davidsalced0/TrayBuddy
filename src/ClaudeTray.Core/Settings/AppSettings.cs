@@ -74,7 +74,7 @@ public sealed record AppSettings
     /// <summary>A system-wide shortcut opens and hides the session list.</summary>
     public bool ShortcutEnabled { get; set; } = true;
 
-    /// <summary>The shortcut, written as "Ctrl+Alt+Shift+C" (see <see cref="Hotkey"/>).</summary>
+    /// <summary>The shortcut, written as "Ctrl+Alt+Shift+K" (see <see cref="Hotkey"/>).</summary>
     public string Shortcut { get; set; } = Hotkey.Default.ToString();
 
     // --- Tray icon ---

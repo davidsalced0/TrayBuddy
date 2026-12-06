@@ -37,7 +37,7 @@ public enum HotkeyVerdict
 public readonly record struct Hotkey(HotkeyModifiers Modifiers, int Key)
 {
     /// <summary>The shortcut that opens the session list unless the user picks another (PLAN.md §4.7).</summary>
-    public static readonly Hotkey Default = new(HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift, 'C');
+    public static readonly Hotkey Default = new(HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift, 'K');
 
     // Win32 virtual-key codes of the keys that aren't letters or digits.
     private const int VkSpace = 0x20, VkPageUp = 0x21, VkPageDown = 0x22, VkEnd = 0x23, VkHome = 0x24;
