@@ -187,7 +187,7 @@ internal sealed partial class SessionItemViewModel : ObservableObject
         _ => (Indicator.Dot, string.Empty, StatusColor.Idle),
     };
 
-    private static SolidColorBrush BrushFor(StatusColor color, bool light)
+    internal static SolidColorBrush BrushFor(StatusColor color, bool light)
     {
         if (!Brushes.TryGetValue((color, light), out var brush))
         {

@@ -22,7 +22,7 @@
                 <FontIcon Glyph="&#xE8A7;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
-        <pages:NavigationCard Header="Notifications" Description="Needs you, errors, long turns, do not disturb" Opened="OnNotifications">
+        <pages:NavigationCard Header="Notifications" Description="Done, needs you, errors, do not disturb" Opened="OnNotifications">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xEA8F;" />
             </toolkit:SettingsCard.HeaderIcon>
