@@ -379,7 +379,7 @@ Example of the result:
 | Topic | Choice |
 |---|---|
 | Runtime | .NET 10 (LTS) |
-| UI | WinUI 3 / Windows App SDK (latest stable), **unpackaged** (simpler for a tray app + hook exe path; packaged MSIX can come later) |
+| UI | WinUI 3 / Windows App SDK (latest stable), **unpackaged** (simpler for a tray app + hook exe path), installed and updated with Velopack (§10) |
 | Tray | H.NotifyIcon.WinUI |
 | MVVM | CommunityToolkit.Mvvm |
 | Interop | CsWin32 (process tree, `SetForegroundWindow`, window lookup) |
@@ -400,13 +400,13 @@ Example of the result:
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
 | **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Verified live (2026-12-04): closing the terminal window → `SessionEnd(other)` → Ended → removed after ~35 s; killing claude.exe → Unresponsive within 2 s → removed after exactly 2 min; Esc at a permission dialog (denial) and Esc while a tool runs → Idle within ~0.7 s via the transcript. Known gaps found: §2.4 items 6 and 7. |
 | **5. Notifications** ✅ | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (295 tests with the approved-permission fix). Verified live (2026-12-04): a toast 5 s after an unanswered permission; none when it's answered within 5 s, when its terminal is in front, or during DND (and none sent late once DND ends); Done toasts only for turns > 30 s; a toast is replaced or withdrawn when the session moves on; clicking it brings up the terminal and marks the session seen. DND was set through `settings.json`, not the tray menu. |
-| **6. Polish** (in progress) | Hook installer UI ✅ (the Claude Code hooks page, §5), settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows ✅, keyboard shortcut and keyboard navigation ✅ (§4.7), icon set (light/dark, animation) ✅, app icon ✅, packaging (zip or MSIX). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Also checked (2026-12-04): after closing on a settings page the window reopens on the sessions (reopened by starting the exe again, not with the tray icon), and the settings header at 125 % scale (dark theme). Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark; high contrast; the Simple icons on a light taskbar. Start with Windows checked live (2026-12-06). Not yet checked live either: the Claude Code hooks page (install, repair, remove, the backup link), deploying the hook from the app's folder, and the first-run setup (each step, closing midway, Finish, *Run setup again*, an existing user not seeing it). Keyboard shortcut and keyboard navigation checked live (2026-12-06): the shortcut opening and hiding the list at the tray icon, Enter and Shift+F10 on the icon, the shortcut in the tray menu, recording a new one, and Tab through the list, Settings and the setup. |
+| **6. Polish** (in progress) | Hook installer UI ✅ (the Claude Code hooks page, §5), settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows ✅, keyboard shortcut and keyboard navigation ✅ (§4.7), icon set (light/dark, animation) ✅, app icon ✅, packaging (§10). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Also checked (2026-12-04): after closing on a settings page the window reopens on the sessions (reopened by starting the exe again, not with the tray icon), and the settings header at 125 % scale (dark theme). Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark; high contrast; the Simple icons on a light taskbar. Start with Windows checked live (2026-12-06). Not yet checked live either: the Claude Code hooks page (install, repair, remove, the backup link), deploying the hook from the app's folder, and the first-run setup (each step, closing midway, Finish, *Run setup again*, an existing user not seeing it). Keyboard shortcut and keyboard navigation checked live (2026-12-06): the shortcut opening and hiding the list at the tray icon, Enter and Shift+F10 on the icon, the shortcut in the tray menu, recording a new one, and Tab through the list, Settings and the setup. |
 
 ---
 
 ## 8. Decisions (agreed 2026-12-03)
 1. Toasts by default: Needs permission, Needs answer, Error. Done only for turns > 30 s.
-2. Packaging: unpackaged first, MSIX later.
+2. Packaging: unpackaged first, MSIX later. *(Revised 2026-12-07: unpackaged with Velopack for install and updates, §10.)*
 3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)* Clicking the session's notification counts too, and the opt-in `markSeenOnTerminalFocus` setting makes bringing its terminal window to the front count. *(Added 2026-12-04.)*
 4. Only Windows Terminal needs "focus" support.
 5. The hook is registered **once, globally**, in `~/.claude/settings.json`, pointing at a fixed copy in `%LOCALAPPDATA%\Programs\ClaudeTray\hook\` (dev: `tools/dev/deploy-hook.ps1`; the exe also has `--install`, `--uninstall`, `--status`).
@@ -417,3 +417,63 @@ Example of the result:
 - .NET SDK 10.0.402 builds an unpackaged WinUI 3 app with `dotnet build` (Microsoft.WindowsAppSDK 2.7.0 + H.NotifyIcon.WinUI 2.4.1).
 - Native AOT works through VS Build Tools 2026 (MSVC 14.51), but `vswhere.exe` must be on PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`).
 - Claude Code 2.1.335 (has hooks).
+
+## 10. Packaging, versioning and updates (agreed 2026-12-07, not started)
+
+Goal: someone else installs the app, and later versions (features, fixes) reach them on their own, without losing their settings or leaving Claude Code pointing at a missing hook.
+
+### 10.1 Where it stands
+- `dotnet publish` gives an unpackaged, self-contained folder with the AOT hook in `hook\`; it is zipped by hand. 96 MB zipped, 241 MB unpacked, much of it Windows App SDK parts the app doesn't use (DirectML, `Microsoft.Asg.SemanticIndex…`).
+- No version is set (everything is 1.0.0, `app.manifest` says `1.0.0.0`), and there are no git tags. About already shows `InformationalVersion`.
+- `settings.json` has no schema version, and `SettingsStore.Save` writes only the keys it knows: a key added by a newer version is lost when an older one saves.
+- Already ready for upgrades: `setupCompleted` + `FirstRunSetup.Version` (§4.6), and the hook copy in `%LOCALAPPDATA%\Programs\ClaudeTray\hook\`, which stays put while the app changes and is replaced at startup when the app carries another version (§5).
+
+### 10.2 Packaging: Velopack
+| Option | Updates | Why not / why |
+|---|---|---|
+| Zip | By hand | Fine for testers; no update path. |
+| MSIX (sideload or Store) | App Installer / Store | Sideloading needs a certificate the PC trusts; packaged apps get AppData writes redirected, which fights Claude Code running the hook from `%LOCALAPPDATA%`; Start with Windows and notification registration would change (`StartupTask`). The Store may come later as a second channel. |
+| Inno Setup / WiX | Write our own | A classic installer, but the updater is ours to build and keep. |
+| **Velopack** | Built in (GitHub Releases, delta packages, channels) | **Chosen.** Per-user, no admin, a fixed install path (`%LOCALAPPDATA%\<packId>\current\`) so the Run key and notification registration stay valid across updates; hooks for first run, update and uninstall. |
+| winget | Through winget | A channel, not a format: later, a manifest pointing at the Velopack `Setup.exe`. |
+
+- **packId must not be `ClaudeTray`:** Velopack installs into `%LOCALAPPDATA%\<packId>` and deletes it on uninstall, and our data lives in `%LOCALAPPDATA%\ClaudeTray`. Use `ClaudeTrayStatus` (or move the data folder).
+- `VelopackApp.Build()…Run()` must run first, so the app gets its own `Main` (`DISABLE_XAML_GENERATED_MAIN`). The single-instance mutex stays.
+- **Uninstall cleans up after us:** our entries in `~/.claude/settings.json` (otherwise every Claude Code event runs a missing exe), the Run key and the deployed hook. Asks whether to keep `settings.json`.
+
+### 10.3 Versioning
+- SemVer, **git tags as the only source** (`v0.1.0`): MinVer (or CI passing `-p:Version=` from the tag) through `Directory.Build.props`, so App, Core and Hook share one number. `app.manifest` stops hard-coding it.
+- `0.x` until the first public release.
+- **release-please** reads the Conventional Commits, opens a release PR with the bump and `CHANGELOG.md`, and tags on merge. The changelog is also the in-app release notes.
+
+### 10.4 Settings and state across versions
+- **Two files:** `settings.json` stays the user's preferences (hand-editable). A new app-owned `state.json` holds `lastRunVersion`, `firstInstalledVersion`, the last update check, a skipped version, and probably `setupCompleted`.
+- **`schemaVersion` in `settings.json`:** an integer separate from the app version, raised only when the format changes; missing means 1.
+- **Migrations on the raw JSON** before deserializing: an ordered list of steps (`n → n+1`, `JsonObject → JsonObject`) for renamed keys and changed types. A backup first (`settings.v{n}.bak.json`). Each step unit-tested against real old files kept as fixtures.
+- **Downgrade-safe:** `[JsonExtensionData]` keeps unknown keys when saving. A `schemaVersion` newer than the build knows is read as well as possible and never written.
+- **Upgrade steps:** when `lastRunVersion` differs from the running version, run one-off steps, show an "Updated to X — what's new" notification, then save the version.
+
+### 10.5 Everything else that outlives a version
+- **Claude Code hook entries:** if a version subscribes to more events, `Check` reports `NeedsRepair`. On a version change with our entries present, reinstall silently (it merges and backs up), so nobody has to click Repair.
+- **Hook ↔ app protocol:** a `v` field in the envelope (also written to the session journals). During an update an old hook can talk to a new app and the other way round, and old journals stay on disk: parsing tolerates unknown and missing fields, tested against the previous version's fixtures.
+
+### 10.6 Updates in the app
+- Check at startup and every few hours; download in the background; **apply on exit** (`WaitExitThenApplyUpdates`), so a running tray app is never interrupted. "Update available — restart to update" in the tray menu and on About.
+- Settings: `checkForUpdates`, `updateChannel` (stable / beta, Velopack channels) so fixes can go to testers first.
+
+### 10.7 Release pipeline (GitHub Actions)
+- **Every PR:** build and test, a zip as a CI artifact.
+- **A tag:** test; publish the app and the AOT hook into `hook\` (`windows-latest` has the C++ tools AOT needs); sign; `vpk pack`; `vpk upload github` (a release with `Setup.exe`, full and delta packages, notes).
+- **Signing:** unsigned, SmartScreen warns on `Setup.exe` and the app. Azure Trusted Signing (cheap, monthly) or SignPath's free plan for open source.
+
+### 10.8 Size
+Reference only the Windows App SDK parts the app uses (WinUI, notifications, app lifecycle) instead of the whole package, and measure the result. Deltas keep updates small either way; this is the first download.
+
+### 10.9 Order (one small PR each)
+1. Versioning: tags, MinVer, release-please.
+2. Settings `schemaVersion`, migrations, unknown keys kept; `state.json` with `lastRunVersion`.
+3. The envelope's `v` field; silent re-registration on a version change.
+4. Velopack: own `Main`, packId, uninstall cleanup.
+5. The release workflow, then signing.
+6. Update UI and channels.
+7. Size, then winget.
