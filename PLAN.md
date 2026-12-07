@@ -452,6 +452,8 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
   ```
 
   No `%LOCALAPPDATA%\Programs\` folder. `AppPaths` stays a set of fixed paths, so development and zip builds behave like installed ones. To check when packaging: that `Setup.exe` installs into the folder when it already holds our files, and that the uninstall hook deletes it when `--installto` put the program elsewhere.
+- **Check Velopack first** (agreed 2026-12-07): it is young (0.x for a long time) and mostly one maintainer. Before adding the package, look at [its GitHub releases](https://github.com/velopack/velopack/releases) for the latest stable version and recent activity, and pin that version in `Directory.Packages.props`. Raise it only on purpose, never through a floating range.
+- **Updates behind an interface** (agreed 2026-12-07): the app talks to an `IUpdateService` (check, download, apply on exit, the current version and channel), and only `VelopackUpdateService` references Velopack. Everything that installs or uninstalls stays in plain classes that the Velopack hooks call (`HookInstaller`, `StartupEntry`). If Velopack stalls, Inno Setup + NetSparkle replaces only that class and the release workflow. Tests use a fake `IUpdateService`.
 - `VelopackApp.Build()…Run()` must run first, so the app gets its own `Main` (`DISABLE_XAML_GENERATED_MAIN`). The single-instance mutex stays.
 - **Uninstall cleans up after us:** deleting the root takes the hook, journals and logs; the uninstall hook removes our entries in `~/.claude/settings.json` (otherwise every Claude Code event runs a missing exe) and the Run value. Settings stay in `%APPDATA%`, so a reinstall finds them.
 
@@ -487,7 +489,7 @@ Reference only the Windows App SDK parts the app uses (WinUI, notifications, app
 1. Versioning: tags, MinVer, release-please.
 2. Settings `schemaVersion`, migrations, unknown keys kept; `state.json` with `lastRunVersion`.
 3. The envelope's `v` field; silent re-registration on a version change.
-4. Velopack: own `Main`, packId, uninstall cleanup.
+4. Velopack: check and pin the version, `IUpdateService`, own `Main`, packId, uninstall cleanup.
 5. The release workflow, then signing.
 6. Update UI and channels.
 7. Size, then winget.
