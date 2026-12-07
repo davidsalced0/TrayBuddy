@@ -452,6 +452,8 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
   ```
 
   No `%LOCALAPPDATA%\Programs\` folder. `AppPaths` stays a set of fixed paths, so development and zip builds behave like installed ones. To check when packaging: that `Setup.exe` installs into the folder when it already holds our files, and that the uninstall hook deletes it when `--installto` put the program elsewhere.
+- **Check Velopack first** (agreed 2026-12-07): it is young (0.x for a long time) and mostly one maintainer. Before adding the package, look at [its GitHub releases](https://github.com/velopack/velopack/releases) for the latest stable version and recent activity (checked 2026-12-07: the latest stable release is from 2026-09-29), and pin that version in `Directory.Packages.props`. Raise it only on purpose, never through a floating range.
+- **Updates behind an interface** (agreed 2026-12-07): the app talks to an `IUpdateService` (check, download, apply on exit, the current version and channel), and only `VelopackUpdateService` references Velopack. Everything that installs or uninstalls stays in plain classes that the Velopack hooks call (`HookInstaller`, `StartupEntry`). If Velopack stalls, Inno Setup + NetSparkle replaces only that class and the release workflow. Tests use a fake `IUpdateService`.
 - `VelopackApp.Build()…Run()` must run first, so the app gets its own `Main` (`DISABLE_XAML_GENERATED_MAIN`). The single-instance mutex stays.
 - **Uninstall cleans up after us:** deleting the root takes the hook, journals and logs; the uninstall hook removes our entries in `~/.claude/settings.json` (otherwise every Claude Code event runs a missing exe) and the Run value. Settings stay in `%APPDATA%`, so a reinstall finds them.
 
@@ -487,7 +489,15 @@ Reference only the Windows App SDK parts the app uses (WinUI, notifications, app
 1. Versioning: tags, MinVer, release-please.
 2. Settings `schemaVersion`, migrations, unknown keys kept; `state.json` with `lastRunVersion`.
 3. The envelope's `v` field; silent re-registration on a version change.
-4. Velopack: own `Main`, packId, uninstall cleanup.
-5. The release workflow, then signing.
-6. Update UI and channels.
+4. Velopack: check and pin the version, `IUpdateService`, own `Main`, packId, uninstall cleanup.
+5. The release workflow (stable and beta channels, §10.10), then signing.
+6. Update UI and the "Get beta versions" switch.
 7. Size, then winget.
+
+### 10.10 Beta channel (agreed 2026-12-07)
+- **Versions:** SemVer prereleases, `v0.4.0-beta.1`, `-beta.2`, … then `v0.4.0`. MinVer reads prerelease tags, and SemVer orders them correctly (`0.4.0-beta.2` < `0.4.0` < `0.4.1-beta.1`).
+- **Branches:** a release tagged on `develop` is a beta (release-please in prerelease mode there); merging `develop` into `main` gives the stable version. A hotfix branched from `main` ships a stable fix without waiting for the beta.
+- **Publishing:** the workflow picks the channel from the tag. A prerelease tag runs `vpk pack --channel beta` and makes a GitHub pre-release; anything else goes to stable. Stable releases are also published to the beta channel so beta users get them. To check when building: how Velopack handles one version in two channels, or have the app read both feeds and take the newest.
+- **Joining:** a "Get beta versions" switch on About (`updateChannel`, §10.6), off by default. `VelopackUpdateService` sets the channel from it and tells the GitHub source to include pre-releases.
+- **Leaving:** turning the switch off keeps the beta until a stable version passes it; no downgrade by default. A "Go back to stable now" (Velopack's downgrade option) can come later. Either way the downgrade-safe settings in §10.4 are what make this safe.
+- **Visible:** About shows the full version with a "Beta" label; the "What's new" notification uses the beta's release notes; the hook is replaced on every version change, betas included (§5).
