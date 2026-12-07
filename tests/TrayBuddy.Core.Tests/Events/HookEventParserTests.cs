@@ -48,6 +48,42 @@ public class HookEventParserTests
     }
 
     [Theory]
+    [MemberData(nameof(AllFixtures))]
+    public void Lines_from_before_the_version_field_read_as_version_1(string fixture)
+    {
+        // The Phase 0 recordings predate "v": they stand for the journals already on disk.
+        Assert.All(Fixtures.HookLines(fixture), l => Assert.DoesNotContain("\"v\":", l, StringComparison.Ordinal));
+        Assert.Equal(Fixtures.HookLines(fixture).Length, Fixtures.HookEvents(fixture).Count);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public void A_line_of_this_or_an_older_version_parses(int version) =>
+        Assert.Equal("s", HookEventParser.ParseEnvelope($$$"""{"v":{{{version}}},"payload":{"session_id":"s","hook_event_name":"Stop"}}""")?.SessionId);
+
+    [Fact]
+    public void A_line_from_a_newer_envelope_format_is_skipped() =>
+        Assert.Null(HookEventParser.ParseEnvelope($$$"""{"v":{{{HookEnvelope.Version + 1}}},"payload":{"session_id":"s","hook_event_name":"Stop"}}"""));
+
+    [Fact]
+    public void Fields_it_does_not_know_are_ignored()
+    {
+        const string line = """
+            {"v":1,"ts":"2026-12-03T10:00:00+01:00","claudePid":42,"addedLater":{"x":[1]},"hostName":"pc",
+             "payload":{"session_id":"s1","hook_event_name":"Stop","new_claude_field":true}}
+            """;
+
+        var e = HookEventParser.ParseEnvelope(line)!;
+
+        Assert.Equal(("s1", HookEventNames.Stop, (int?)42), (e.SessionId, e.Name, e.ClaudePid));
+    }
+
+    [Fact]
+    public void A_version_that_is_not_a_number_reads_as_version_1() =>
+        Assert.NotNull(HookEventParser.ParseEnvelope("""{"v":"2","payload":{"session_id":"s","hook_event_name":"Stop"}}"""));
+
+    [Theory]
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("""{"ts":"x"}""")]

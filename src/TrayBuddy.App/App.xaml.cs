@@ -62,7 +62,7 @@ public partial class App : Application
         }
 
         AppLog.Info("Starting");
-        RecordVersion();
+        var versionChange = RecordVersion();
         var ui = DispatcherQueue.GetForCurrentThread();
 
         _hub = new SessionHub(ui);
@@ -90,7 +90,9 @@ public partial class App : Application
         _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
 
         _hook.Refresh();
-        _ = _hook.UpdateDeployedCopyAsync();
+        _ = HookUpgrade.ShouldRepair(versionChange, _hook.State)
+            ? _hook.RepairAfterVersionChangeAsync() // deploys this version's hook too
+            : _hook.UpdateDeployedCopyAsync();
         _hookTimer = ui.CreateTimer();
         _hookTimer.Interval = TimeSpan.FromSeconds(60);
         _hookTimer.Tick += (_, _) =>
@@ -115,8 +117,11 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Records the running version in <c>state.json</c> and logs a change of version (PLAN.md §10.4).</summary>
-    private static void RecordVersion()
+    /// <summary>
+    /// Records the running version in <c>state.json</c> and logs a change of version (PLAN.md §10.4).
+    /// Null when it can't be recorded: nothing that depends on a version change runs then.
+    /// </summary>
+    private static VersionChange? RecordVersion()
     {
         try
         {
@@ -129,10 +134,13 @@ public partial class App : Application
             {
                 AppLog.Info($"Version changed from {change.Previous} to {change.Current}");
             }
+
+            return change;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Error("Cannot record the running version", ex);
+            return null;
         }
     }
 

@@ -10,7 +10,11 @@ namespace TrayBuddy.Core.Events;
 /// </summary>
 public static class HookEventParser
 {
-    /// <summary>Parses one envelope line: <c>{ ts, claudePid, claudeStart, shellPid, payload }</c>.</summary>
+    /// <summary>
+    /// Parses one envelope line: <c>{ v, ts, claudePid, claudeStart, shellPid, payload }</c>. Fields it
+    /// doesn't know are ignored and missing ones are null. A line from a newer envelope format than
+    /// <see cref="HookEnvelope.Version"/> gives null: this build can't know what it means.
+    /// </summary>
     public static HookEvent? ParseEnvelope(string line)
     {
         if (string.IsNullOrWhiteSpace(line))
@@ -23,6 +27,11 @@ public static class HookEventParser
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(Envelope.Payload, out var payload))
+            {
+                return null;
+            }
+
+            if ((Int(root, Envelope.Version) ?? 1) > HookEnvelope.Version)
             {
                 return null;
             }
@@ -105,6 +114,7 @@ public static class HookEventParser
     /// <summary>Field names of the envelope the hook sends to the tray app.</summary>
     public static class Envelope
     {
+        public const string Version = "v";
         public const string Timestamp = "ts";
         public const string ClaudePid = "claudePid";
         public const string ClaudeStart = "claudeStart";
