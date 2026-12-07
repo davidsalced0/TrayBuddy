@@ -19,3 +19,5 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          # The repository's default branch is develop; releases come from main (PLAN.md §10.10).
+          target-branch: main
