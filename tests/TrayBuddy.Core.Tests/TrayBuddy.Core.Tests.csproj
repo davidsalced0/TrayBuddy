@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <None Include="..\fixtures\**\*.jsonl" Link="fixtures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\fixtures\settings\*.json" Link="fixtures\settings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
