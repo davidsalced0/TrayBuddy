@@ -110,7 +110,7 @@
                                 <Button Content="Open notification settings" Click="OnOpenNotificationSettings" />
                             </InfoBar.ActionButton>
                         </InfoBar>
-                        <toolkit:SettingsExpander Header="Notifications" Description="When a session is done, needs you or has an error">
+                        <toolkit:SettingsExpander IsExpanded="True" Header="Notifications" Description="When a session is done, needs you or has an error">
                             <toolkit:SettingsExpander.HeaderIcon>
                                 <FontIcon Glyph="&#xEA8F;" />
                             </toolkit:SettingsExpander.HeaderIcon>
