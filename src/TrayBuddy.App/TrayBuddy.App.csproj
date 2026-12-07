@@ -36,10 +36,15 @@
 
   <!--
     dotnet publish of this unpackaged app leaves out its own TrayBuddy.pri, which holds the
-    compiled XAML: without it the app fails at start with "XAML parsing failed".
+    compiled XAML: without it the app fails at start with "XAML parsing failed". It leaves out
+    the Assets folder too, which the setup window and notifications load from beside the exe.
   -->
-  <Target Name="PublishAppPri" AfterTargets="Publish">
+  <Target Name="PublishAppFiles" AfterTargets="Publish">
+    <ItemGroup>
+      <_AppAssets Include="$(OutDir)Assets\**" />
+    </ItemGroup>
     <Copy SourceFiles="$(OutDir)$(TargetName).pri" DestinationFolder="$(PublishDir)" />
+    <Copy SourceFiles="@(_AppAssets)" DestinationFolder="$(PublishDir)Assets\%(RecursiveDir)" />
   </Target>
 
 </Project>
