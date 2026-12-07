@@ -17,5 +17,6 @@
         <toolkit:SettingsCard Header="Setup" Description="The welcome steps: Claude Code hook, Start with Windows, tray icon and notifications">
             <Button Content="Run setup again" Click="OnRunSetup" />
         </toolkit:SettingsCard>
+        <toolkit:SettingsCard Header="Trademarks" Description="Tray Buddy is not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC." />
     </StackPanel>
 </UserControl>
