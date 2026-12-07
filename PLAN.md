@@ -1,4 +1,4 @@
-# ClaudeTrayStatus — Design Plan
+# Tray Buddy — Design Plan
 
 A Windows 11 tray app (C#, WinUI 3) that shows the live state of every Claude Code CLI session running in your terminals, and tells you when one needs you.
 
@@ -26,7 +26,7 @@ Options considered:
 | `PreToolUse` | About to run a tool (`tool_name`, `tool_input`, `tool_use_id`, and `agent_id` when inside a subagent) |
 | `PostToolUse` / `PostToolUseFailure` | Tool finished |
 | `PermissionRequest` | **A dialog is waiting on the user**: a tool permission, an `AskUserQuestion` question, or `ExitPlanMode` plan approval. Arrives ~1.5 s after `PreToolUse` |
-| `Notification` | `permission_prompt` (~6 s after `PermissionRequest`, once, only if still unanswered), `idle_prompt` (60 s after `Stop`), `elicitation_dialog` (MCP), `auth_success` |
+| `Notification` | `permission_prompt` (6 s after `PermissionRequest`, once, only if still unanswered and untouched: key presses in the dialog postpone it), `idle_prompt` (60 s after `Stop`), `elicitation_dialog` (MCP), `auth_success` |
 | `SubagentStart` / `SubagentStop` | Real subagents. `SubagentStop` **without** a start and with empty `agent_type` = internal helper agent → ignore |
 | `PreCompact` / `PostCompact` | Compaction (`trigger`: `manual` / `auto`) |
 | `Stop` | Main turn finished. `background_tasks` lists still-running subagents / shells |
@@ -76,7 +76,8 @@ Both write a transcript line with `type=user`, `rowSource=harness` and text star
  PostToolUse / PostToolUseFailure ─────► [Thinking]           (main thread)
  PermissionRequest ────────────────────► [Needs permission] / [Needs answer] / [Plan ready]  (by tool_name)
  Notification(elicitation_dialog) ─────► [Needs answer]
- Notification(permission_prompt) ──────► (stay; mark "notified", used for toast timing only)
+ Notification(permission_prompt) ──────► (stay; mark "notified": Claude Code saw it unanswered and untouched for 6 s)
+ Needs permission, no notification after 8 s ──► [Running tool]   (assumed approved; a late notification puts it back)
  Notification(idle_prompt) ────────────► (ignored)
 
  Stop, no running subagents ───────────► [Done (unseen)]  ──user looked──► [Idle]
@@ -98,8 +99,9 @@ Rules:
 - **Subagent count:** +1 on `SubagentStart`, −1 on a `SubagentStop` whose `agent_id` we saw start. Ignore unmatched `SubagentStop`s (internal helpers). `Stop.background_tasks` is the source of truth and replaces the counter on every `Stop`.
 - **Parallel tools:** `PreToolUse` can fire several times before the matching `PostToolUse`s (seen with 6 WebSearch calls). Track open `tool_use_id`s and stay in Running tool until all are closed.
 - **Attention states** stay until an event shows the user acted: `PostToolUse` of that tool, `UserPromptSubmit`, `Stop`, or the transcript interrupt marker.
-- **Toasts** for attention states wait 5 s. Permissions answered quickly (common) never produce a toast.
-- **"User looked"** = the user **clicked the session's row** in the session window (§4.2), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.)
+- **Toasts** for attention states wait 5 s. Permissions answered quickly (common) never produce a toast. Permission and plan toasts also wait for `Notification(permission_prompt)`, so an approved long-running tool, or a user busy in the dialog, gets none.
+- **Approved permissions:** approving fires no hook until the tool finishes. Claude Code sends `Notification(permission_prompt)` 6.0 s after the dialog appears if nobody answers or touches it (measured: also with the terminal in front; key presses in the dialog postpone it). So a tool permission with no notification after 8 s is taken as approved and shown as Running tool. If the notification comes later, the dialog comes back with its original start time and the toast goes out at once. Questions and plans are excluded: answering them ends their tool at once.
+- **"User looked"** = the user **clicked the session's row** in the session window (§4.2) or its notification (§4.4), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.) Optional, off by default: `markSeenOnTerminalFocus` (§4.5) also counts bringing the terminal window to the front.
 
 ### 2.3 Aggregate tray icon (many sessions)
 
@@ -116,6 +118,8 @@ The tooltip shows a summary, e.g. `Claude: 1 needs you · 2 working · 1 done`.
 3. **A background shell finishing** fires no hook. Only shown as a badge until the next `Stop`.
 4. **Transcript format is internal** to Claude Code and may change. We match only the interrupt marker, and the parser fails safe (no match = state unchanged).
 5. **Tab-level focus** relies on the tab being named after claude's console title (§4.2). A renamed tab, `suppressApplicationTitle`, or claude in a pane that isn't focused defeats it; then we focus the window only. The exact pane is never selected.
+6. **Esc before Claude's first output** (while it's still thinking) puts the prompt back in the input box and writes **no** interrupt marker to the transcript, and no hook fires. The session stays in Thinking until the next prompt. (Found live 2026-12-04.)
+7. ~~**Approving a permission fires no hook** until the tool finishes, so a long tool stayed in Needs permission and got a wrong toast.~~ Fixed 2026-12-04: see "Approved permissions" in §2.2. Left: while a user presses keys in the dialog, it shows as Running tool from 8 s until Claude Code reports it waiting (6 s after the last key).
 
 ---
 
@@ -124,12 +128,12 @@ The tooltip shows a summary, e.g. `Claude: 1 needs you · 2 working · 1 done`.
 ```
 ┌──────────── PowerShell / Windows Terminal ────────────┐
 │  pwsh ─ claude.exe ─ bash ─ bash                       │
-│                          └─ ClaudeTray.Hook.exe (stdin)│
+│                          └─ TrayBuddy.Hook.exe (stdin) │
 └──────────────────────┬─────────────────────────────────┘
-                       │ 1) named pipe  \\.\pipe\ClaudeTrayStatus  (fire & forget, 300 ms timeout)
-                       │ 2) snapshot    %LOCALAPPDATA%\ClaudeTray\sessions\<session_id>.json
+                       │ 1) named pipe  \\.\pipe\TrayBuddy-<user> (fire & forget, 300 ms timeout)
+                       │ 2) snapshot    %LOCALAPPDATA%\TrayBuddy\sessions\<session_id>.json
                        ▼
-┌──────────────── ClaudeTray.App (WinUI 3) ─────────────┐
+┌──────────────── TrayBuddy.App (WinUI 3) ──────────────┐
 │ PipeServer → SessionStore (state machine per session) │
 │ ProcessWatcher (claude PID alive?)                    │
 │ TranscriptWatcher (interrupt / denial detection)      │
@@ -143,13 +147,13 @@ The tooltip shows a summary, e.g. `Claude: 1 needs you · 2 working · 1 done`.
 
 | Project | Type | Responsibility |
 |---|---|---|
-| `ClaudeTray.Core` | .NET class library | Event models (`HookEvent`), `SessionState` enum, the **pure state machine** (`SessionStateMachine.Apply(state, evt) → state`), the aggregation rules, settings model. No UI. 100% unit-testable. |
-| `ClaudeTray.Hook` | Console exe, **Native AOT** | Reads stdin, adds process info, sends to the pipe, appends to the session journal, **always exits 0 fast** (measured ~50–60 ms per event including ~36 ms of process launch) so it never slows Claude down. |
-| `ClaudeTray.App` | WinUI 3 (Windows App SDK) | Tray icon, flyout, toasts, pipe server, installer UI. |
-| `ClaudeTray.Tests` | xUnit | State machine tests driven by recorded hook payloads from Phase 0. |
+| `TrayBuddy.Core` | .NET class library | Event models (`HookEvent`), `SessionState` enum, the **pure state machine** (`SessionStateMachine.Apply(state, evt) → state`), the aggregation rules, settings model. No UI. 100% unit-testable. |
+| `TrayBuddy.Hook` | Console exe, **Native AOT** | Reads stdin, adds process info, sends to the pipe, appends to the session journal, **always exits 0 fast** (measured ~50–60 ms per event including ~36 ms of process launch) so it never slows Claude down. |
+| `TrayBuddy.App` | WinUI 3 (Windows App SDK) | Tray icon, flyout, toasts, pipe server, installer UI. |
+| `TrayBuddy.Core.Tests` | xUnit | State machine tests driven by recorded hook payloads from Phase 0. |
 
-### 3.2 The hook helper (`ClaudeTray.Hook.exe`)
-- Single registration for every event: `ClaudeTray.Hook.exe` (it reads `hook_event_name` from the JSON).
+### 3.2 The hook helper (`TrayBuddy.Hook.exe`)
+- Single registration for every event: `TrayBuddy.Hook.exe` (it reads `hook_event_name` from the JSON).
 - Adds:
   - `claudePid`: walk up the process tree until `claude.exe`. Hooks run through Git Bash, so it isn't the direct parent (verified in Phase 0).
   - `claudeStart`: claude.exe start time, so the app can detect reused PIDs.
@@ -157,7 +161,7 @@ The tooltip shows a summary, e.g. `Claude: 1 needs you · 2 working · 1 done`.
   - `timestamp`.
   - The window is **not** resolved here: `AttachConsole` has side effects on the calling process's console, so the app does it (§3.3).
 - Trims `tool_input` to a short summary (command's first line, file name) so we never push large payloads or secrets into the pipe. **Never forwards prompt text or file contents.**
-- Keeps a per-session journal (`%LOCALAPPDATA%\ClaudeTray\sessions\<id>.jsonl`): appends each envelope, restarts it at `Stop` (no running subagents) and non-compact `SessionStart`, deletes it at `SessionEnd`. Replaying it gives the same state as the full history, so the app can recover after starting late.
+- Keeps a per-session journal (`%LOCALAPPDATA%\TrayBuddy\sessions\<id>.jsonl`): appends each envelope, restarts it at `Stop` (no running subagents) and non-compact `SessionStart`, deletes it at `SessionEnd`. Replaying it gives the same state as the full history, so the app can recover after starting late.
 - Fails silently. A missing tray app must never break Claude Code.
 
 ### 3.3 Tray app internals
@@ -175,13 +179,16 @@ WinUI 3 has **no built-in NotifyIcon**. Options:
 
 The left-click session window is **our own WinUI `Window`**, not H.NotifyIcon's built-in tray popup, so we control the acrylic backdrop, placement and behavior fully (§4.2).
 
-Icons: a small set of `.ico` files (16/20/24/32 px, light and dark taskbar versions) for each category. "Working" uses 4–8 frames swapped on a timer (about 150 ms; it can be turned off in settings). Follow the taskbar theme (`SystemUsesLightTheme` registry value / `UISettings`).
+Icons (since Phase 6) are drawn at runtime from one vector definition (`StatusIconArt`) at the small-icon size of the taskbar's monitor, so no `.ico` files are shipped. The default icon is a **buddy**, a rounded head in the state's color with two leaves in a V on top, whose face tells the state: tall open eyes when idle, three jumping dots while working (as a chat shows someone writing), wide eyes that look left, stop, look right, stop and rest when a session needs you, happy arcs when done, crosses on error. No sessions is a hollow gray head with closed eyes, Unresponsive a dashed red one with dot eyes. High contrast adds a solid edge. Animated looks have a cycle of 24 frames swapped every 150 ms (the shorter movements repeat every 8), only while one of them is shown (`animateIcon`, §4.5). Colors come from `StatusPalette` in Core (shared with the session rows), with darker shades on light taskbars (the Simple dots also keep a dark edge). Icons are redrawn when the taskbar mode, high contrast or scale changes (`SystemEvents`, then re-read: `SystemUsesLightTheme`, the taskbar's DPI).
+
+The **application icon** (the exe's, so also Start with Windows, Task Manager and the like) is the same buddy as a Fluent-style product icon: a clay head with cream eyes and two sage leaves in a V, the right one in front, in soft vertical gradients with a faint light from above. Below 48 px the highlight is dropped, as Fluent asks for simpler icons at small sizes. It is drawn by `tools/icon/TrayBuddy.IconGen` (a console project that writes src/TrayBuddy.App/Assets/AppIcon.ico with 16, 20, 24, 32, 40, 48, 64 and 256 px); change the art there and run it again.
 
 ---
 
 ## 4. UI / UX
 
 ### 4.1 Tray icon
+- **Picture:** the buddy and its animations described in §3.4. That is the **Buddy** style, the default. The **Simple** style (`trayIconStyle`, §4.5) is colored discs and rings: a spinner arc turns around a smaller disc while working and the disc pulses for Needs you. With `animateIcon` off it is the plain dots and rings first used. Both follow the taskbar's colors and high contrast, and both stay still with `animateIcon` off.
 - **Hover tooltip:** aggregate summary.
 - **Left click:** opens or closes the **session window** (§4.2).
 - **Right click:** command menu (§4.3). No session list there any more.
@@ -189,22 +196,23 @@ Icons: a small set of `.ico` files (16/20/24/32 px, light and dark taskbar versi
 
 ### 4.2 Session window (left click)
 
-An acrylic window anchored above the tray corner, like Windows 11's Quick Settings and calendar flyouts. Sessions are **grouped by status**:
+An acrylic window anchored above the tray corner, like Windows 11's Quick Settings and calendar flyouts. It has two views: the **sessions**, described here, and the **settings** (§4.5). Sessions are **grouped by status**:
 
 ```
 ┌──────────────────────────────────────┐
 │ Claude Code      1 needs you · 1 done│
 ├──────────────────────────────────────┤
 │ NEEDS YOU                            │
-│ ● my-api                       02:14 │
+│ ● my-api                     ◷ 02:14 │
 │   Needs permission · Bash: npm test  │
-│   [plan]                             │
+│   ⛨ plan mode      ▣ 412 MB ✎ clean  │
 │ WORKING                              │
-│ ◐ web-client                   00:41 │
-│   Running tool · Edit: Login.tsx     │
-│   [2 subagents]                      │
+│ ◐ web-client                 ◷ 12:05 │
+│   Running tool · Edit: Login  ⏱ 00:41│
+│   ⎇ main         ▣ 389 MB ✎ clean    │
+│   ⚇ 2 subagents                      │
 │ DONE                                 │
-│ ✓ infra                        05:02 │
+│ ✓ infra                      ◷ 05:02 │
 │   Finished in 3m 12s                 │
 ├──────────────────────────────────────┤
 │ 1 hidden session          ⚙   ⏻      │
@@ -215,16 +223,16 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - WinUI 3 `Window` with **`DesktopAcrylicBackdrop`** (follows light/dark theme automatically). System acrylic turns solid when the window is inactive, which doesn't matter because the window closes when it loses focus.
 - Borderless: `OverlappedPresenter` without title bar (`SetBorderAndTitleBar(true, false)`), which keeps Windows 11's rounded corners and shadow. Not resizable, no min/max, always on top, and **not shown in the taskbar or Alt+Tab** (`AppWindow.IsShownInSwitchers = false`).
 - **Placement:** in the corner of the work area next to the notification area, 12 px from the edges, on the monitor where the icon was clicked. The taskbar edge (bottom/top/left/right) comes from comparing that monitor's work area with its full bounds. Sizes are in effective pixels, scaled with the monitor's DPI.
-- **Size:** 380 px wide. Height fits the content, up to 70% of the work area; beyond that the list scrolls.
+- **Size:** 380 px wide. The sessions view fits its content, up to 70% of the work area; beyond that the list scrolls. The settings view always takes that 70%, to keep scrolling low.
 - A short slide-and-fade entrance like the system flyouts.
 
 #### Behavior
-- Left click on the icon **toggles** it. It also closes on **click outside** (focus lost), **Esc**, and after **clicking a row**.
+- Left click on the icon **toggles** it. It also closes on **click outside** (focus lost), **Esc** (from the sessions; in the settings Esc goes up one level, §4.5), and after **clicking a row**.
 - A click on the icon that arrives within ~300 ms of a focus-lost close is ignored. Otherwise clicking the icon to close the window would close it and reopen it straight away.
-- Created once, then shown and hidden (opens instantly, keeps scroll position).
+- Created once, then shown and hidden (opens instantly, keeps scroll position). It always opens on the sessions, even when it was closed from the settings.
 - **Updates live** while open. Elapsed times tick every second, only while it's visible.
 - **Opening it changes no state.** Done rows stay green until you click them.
-- Keyboard: arrow keys move between rows, Enter acts like a click, Esc closes. Rows have screen-reader names.
+- Keyboard (§4.7): the **shortcut** (Ctrl+Alt+Shift+K by default) or Enter on the tray icon opens it at the icon and hides it again. The first session has the focus when it opens. The list is one Tab stop: the arrow keys, Home and End move between rows, Enter acts like a click, Shift+F10 opens a row's menu, Ctrl+, opens the settings and Esc closes. Rows have screen-reader names, which include their details in words.
 
 #### Content
 - **Header:** "Claude Code" and the same summary as the tooltip.
@@ -239,47 +247,106 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - **Row:**
   - Line 1: status glyph (Segoe Fluent Icons, same colors as the tray icon), **session name**, and on the right **how long the session has been open** (since claude.exe started).
   - Line 2: status name · detail (tool summary, Claude's question, error text, or "Finished in 3m 12s" for Done). One line, trimmed with "…". On the right, under the session timer, the **step timer**: time in the current status, only while something is going on (working or waiting for you).
-  - Line 3, only when there's something to show: a quiet plain-text line, parts joined with " · ": permission mode (when not `default`), working folder (when Claude `cd`'d away from where it started), git branch, uncommitted changes, live memory of the whole session (claude.exe and its child processes, private working set, sampled every second while the window is open), running subagents and background shells, and "headless" for sessions without a terminal window. Each part can be turned off in the settings (§4.5).
+  - Line 3, only when there's something to show: the details, each with **its own icon**: permission mode (when not `default`), working folder (when Claude `cd`'d away from where it started), git branch, running subagents, background shells, and "headless" for sessions without a terminal window. **Memory** of the whole session (claude.exe and its child processes, private working set, sampled every second while the window is open) and **uncommitted changes** (orange while there are some) keep to the right of the first of these lines. Details that don't fit **wrap** onto further lines. Both timers have an icon too.
+  - Each detail can be turned off, and so can the icons (§4.5); without icons the details are separated by dots. Hovering a detail says what it is, so the icon isn't the only clue.
   - Tooltip: launch and current folder, session id, and which window it's in.
   - Session name = last folder of the **launch directory** (the first `cwd` seen, renewed by a startup or resume), so it never changes when Claude runs `cd`. Duplicate names are disambiguated (`api (2)`).
-- **Click a row:** brings its Windows Terminal window to the front (restored if minimized), marks the session seen (Done → Idle), and closes the window. It first selects the session's tab (see the implementation notes). The `rowClickAction` setting (§4.5) will choose between tab, window only, or no action. Rows of headless/editor sessions can't be focused.
+- **Click a row:** brings its Windows Terminal window to the front (restored if minimized), marks the session seen (Done → Idle), and closes the window. It first selects the session's tab (see the implementation notes). The `rowClickAction` setting (§4.5) chooses between tab, window only, or no action. Rows of headless/editor sessions can't be focused.
 - **Right-click a row:** *Open folder*, *Copy path*, *Copy session id*, *Remove from list*.
 - **Empty state:** "No Claude Code sessions". If the hook isn't installed or needs repair, a warning bar with an *Install* / *Repair* button.
-- **Footer:** "N hidden sessions" (click to show them, same as the menu toggle), settings ⚙ (shown from Phase 6), exit ⏻. The exit button asks for confirmation (a small flyout) unless `confirmExit` is off; the tray menu's Exit never asks.
+- **Footer** (sessions view only): memory of all Claude Code, "N hidden sessions" (click to show them, same as the menu toggle), settings ⚙ (§4.5), exit ⏻. The exit button asks for confirmation (a small flyout) unless `confirmExit` is off; the tray menu's Exit never asks.
 
 #### Implementation notes
-- `SessionWindow` (XAML) + `SessionListViewModel` with grouped `SessionItemViewModel`s, **updated in place by session id**, so rows don't flicker or lose focus when an event arrives.
+- `SessionWindow` holds both views. The sessions are `SessionPanel` + `SessionListViewModel` with grouped `SessionItemViewModel`s, **updated in place by session id**, so rows don't flicker or lose focus when an event arrives. A row's layout is `SessionRow`, shared with the settings preview; `DetailsPanel` wraps its details.
+- Changing view in the open window takes three steps: the old view slides out, the window resizes **while nothing is on it**, and the new view slides in once the new size has been drawn. Resizing under visible content showed it doubled, with black where the window had grown (found by recording the switch frame by frame). `WindowEraseColor` paints newly uncovered areas in the theme's background color for the same reason. The height changes in one step; animating it would take a transparent window that draws its own background, border and shadow.
 - Placement math goes in Core as a pure function (`FlyoutPlacement.Calculate(workArea, bounds, anchor, size, margin)`) with unit tests for each taskbar edge and DPI. The window only applies the result.
 - Focus: when you click a row, our process is in the foreground, so `SetForegroundWindow` on the terminal window is allowed (`ShowWindow(SW_RESTORE)` first if it's minimized).
 - Tab: Windows Terminal names each tab after the console title of the program in its focused pane, and exposes its tabs through UI Automation (`TabItem` with `SelectionItemPattern`). So `TerminalTabSelector` reads claude's console title (`AttachConsole` + `GetConsoleTitle`) and selects the tab of that window with that name. When several tabs share it (two fresh "✳ Claude Code"), it sets a unique title on claude's console for a moment (ConPTY passes it to the tab within ~100 ms), selects the tab showing it, and puts the old title back unless claude changed it meanwhile. UI Automation calls run off the UI thread, because our own window is a UI Automation provider. Measured: ~20–80 ms, ~90 ms with a collision. Any failure leaves only the window focus.
 - The tray icon's `LeftClickCommand` toggles the window; `NoLeftClickDelay` is already on, so there's no double-click wait.
-- Core additions: "Finished in …" text from `LastTurnDuration`, duplicate-name disambiguation, and group labels for `StatusCategory`.
+- Core additions: "Finished in …" text from `LastTurnDuration`, duplicate-name disambiguation, group labels for `StatusCategory`, details marked with their kind (`DetailKind`) and described in words, and a made-up session for the settings preview (`SampleSession`).
 
 ### 4.3 Right-click menu (commands only)
+- Open sessions, with the shortcut beside it while it works (§4.7). It is also the way in for the keyboard: Win+B, the arrows to the icon, Shift+F10.
 - Show headless and editor sessions ✔ (exists since Phase 2)
 - Install / Repair hooks (label shows the current state)
-- Do not disturb (mute toasts: 30 min / 1 h / until tomorrow), from Phase 5
-- Start with Windows ✔, from Phase 6
-- Settings…, from Phase 6
+- Do not disturb ✔ (submenu: Off / 30 min / 1 h / until tomorrow 08:00), from Phase 5. The end time is saved as `doNotDisturbUntil`, so it survives a restart; the submenu title and the tooltip show it. Muted toasts are dropped, not queued.
+- Start with Windows ✔ (also on the General settings page). A value named `TrayBuddy` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` holding the exe's quoted path (`StartupService`, `StartupEntry` in Core). It counts as on only if it starts this exe and Task Manager hasn't turned it off (`…\Explorer\StartupApproved\Run`, odd first byte); turning it on clears that mark. Read again every minute and when the settings refresh. An MSIX package would use `StartupTask` instead.
+- Settings… (opens the session window on the settings home, §4.5)
 - Exit
 
 ### 4.4 Toast notifications
-`AppNotificationManager` (Windows App SDK). Sent on entering Needs permission, Needs answer or Error, and (optionally) Done after a long turn.
+`AppNotificationManager` (Windows App SDK), registered at startup (unpackaged). Sent on entering Needs permission, Needs answer, Plan ready or Error, and Done after a long turn. Timing lives in Core (`ToastPlanner`, unit-tested): attention states wait `notificationDelaySeconds` (5 s) and are dropped if the user acts first; permission and plan toasts also wait for `Notification(permission_prompt)` (§2.2); Error and Done are sent at once. Hidden (headless/editor) sessions are never notified.
 - Text: `ProjectName needs your permission — Bash: rm -rf dist`
-- Click → does what `rowClickAction` (§4.5) says, like a row click: select the tab, bring up the window, or nothing.
+- Click → does what `rowClickAction` (§4.5) says, like a row click: select the tab or bring up the window, and mark the session seen. When the terminal can't be brought up (headless, gone, or `none`), the session window opens instead. A click after the app exited starts it again and does the same.
 - Skipped if that terminal window is already in the foreground (you're already looking at it).
-- Debounced per session.
+- Debounced per session: one toast per session at a time (tag = session id, so a new one replaces the old). A second toast for the same session within 20 s goes to Action Center silently, without a pop-up.
+- Withdrawn from Action Center as soon as the session leaves the status it was about (permission answered, Done seen, session ended).
 
-### 4.5 Settings (JSON in `%LOCALAPPDATA%\ClaudeTray\settings.json` + simple settings window)
-The JSON file and its model (`AppSettings`) exist since the row rework; the file is re-read each time the session window opens, so it can be edited by hand until the settings window is built in Phase 6. Keys (camelCase, all `true` by default):
+### 4.5 Settings (JSON in `%APPDATA%\TrayBuddy\settings.json` + the settings view)
+The model is `AppSettings` in Core. The app watches the file, so hand edits apply at once, also on an open settings page; a file that can't be parsed leaves the current settings.
+
+The settings are a view of the session window (§4.2), opened with its ⚙ or the tray menu's *Settings…* (`SettingsHost`, built with the CommunityToolkit `SettingsCard` controls). Every change saves at once. A **home** lists seven sections, each opening **its own page** (drill-in, with a short slide):
+
+| Page | Contents |
+|---|---|
+| Session list | A **live preview** of a session row, kept in place above the settings; a toggle per detail, each with the detail's icon; under *Miscellaneous*, *Show icons on session items* |
+| Tray icon | A **preview of every icon state**, enlarged and named on the taskbar's color, drawn by the same code as the real icon and moving like it; `trayIconStyle`, `animateIcon` |
+| Clicking a session | `rowClickAction`, `markSeenOnTerminalFocus` |
+| Notifications | The three notification types, each with its switch and the icon and color of the session rows: *Session done* (`notifyDone`, with `doneNotificationMinSeconds`), *Session needs you* (`notifyNeedsYou`, with `notificationDelaySeconds`) and *Session error* (`notifyErrors`). A time setting sits under its type, always shown, disabled while the type is off. Below them, Do not disturb |
+| Claude Code hooks | Install, repair or remove the hook (§5) |
+| General | Start with Windows, the keyboard shortcut (§4.7), `endedRetentionSeconds`, `confirmExit` |
+| About | Version and links to the app's files; *Run setup again* (§4.6) |
+
+A header holds a square back button (40 × 40) and the page's title, centered on its capitals so it lines up with the arrow. The back arrow, Esc and Alt+← go up one level: page → home → sessions. A page's preview stays between the header and the settings, which scroll beneath it; one that moves (the tray icon's) only does so while it is on screen (`ILivePinned`).
+
+The separate settings window built first (`SettingsWindow`, `SettingsPanel`) is no longer opened. Its files are kept as an archive and still compile.
+
+Keys (camelCase; booleans are `true` by default unless noted):
 - What a row shows: `showPermissionMode`, `showCurrentDirectory`, `showGitBranch`, `showGitChanges`, `showMemory`, `showBackgroundWork`, `showStepTimer`
+- `showDetailIcons`: icons beside a row's details and timers
 - `confirmExit`: ask before exiting from the session window
-- `rowClickAction` *(planned)*: what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
-- Toasts on/off per category, minimum turn length before a "Done" toast
-- Stale/working timeout
-- Remove ended sessions after N seconds
-- Start with Windows
-- Animate icon on/off
+- `rowClickAction` (`tab` / `window` / `none`): what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
+- `markSeenOnTerminalFocus` (default `false`): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
+- Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30; 0–600, 0 = every finished turn), `notificationDelaySeconds` (5; 0–60; a minimum for permission and plan toasts, see §4.4), `doNotDisturbUntil` (set by the tray menu or the Notifications page)
+- `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
+- `trayIconStyle` (`buddy` / `simple`; the old name `dynamic` still reads as `buddy`): how the tray icon draws the states (§4.1)
+- `animateIcon`: animate the tray icon (§3.4)
+- `shortcutEnabled`, `shortcut` (`"Ctrl+Alt+Shift+K"`): the system-wide shortcut that opens and hides the session list (§4.7)
+- `setupCompleted`: the version of the first-run setup that was finished; 0 while it was started but not finished; missing in files from before the setup (§4.6)
+- Start with Windows is **not** in this file: the registry holds it (§4.3), so a change made in Task Manager shows up in the app too.
+- Numbers outside their range are clamped.
+
+### 4.6 First-run setup (agreed and built 2026-12-06, not yet checked live)
+A welcome for someone who just installed the app, in **its own window**: about 640 × 560, centered, Mica, a title bar with the app icon, listed in the taskbar and Alt+Tab. It reuses the settings cards and the tray icon preview. **Step by step**, with Back and Next; every choice saves at once, as in the settings.
+
+1. **Welcome:** the app icon and one sentence on what the app does.
+2. **Connect to Claude Code:** the hook control shared with the settings' *Claude Code hooks* page (§5). It says what it changes (entries added to `~/.claude/settings.json`, a backup first, the user's other hooks left alone), shows the state (not installed, installed, needs repair) and installs or repairs. Claude Code reads its hooks when a session starts (found live, 2026-12-06), so after installing it tells the user to restart the sessions already open. *Skip for now* is allowed, with a warning.
+3. **Tray icon:** Buddy or Simple, with the live preview, and the animation switch.
+4. **All set:** new tray icons go into the overflow (^); a button opens `ms-settings:taskbar` to pin it. The text names the shortcut while it works, and follows it when it's changed below. Then, as cards rather than steps of their own (decided 2026-12-06: they don't need a whole page):
+   - **Your preferences:** *Start with Windows* (one switch, **on** by default); the *Keyboard shortcut* control shared with the General settings page (§4.7): on or off, the keys, and a warning when it doesn't work; *Notifications*, an expander, open at first, with the **three switches** (done, needs you, error, with the names, icons and order of the Notifications page) and a *Send a test* button, under a warning with a link to `ms-settings:notifications` when Windows blocks the app's notifications.
+   - **Tips:** choosing what each session shows (Settings, Session list).
+
+When it appears: on launch while `setupCompleted` (a number, so a later version can show only new steps) is missing or older. Finish saves it; **closing it midway asks to confirm, then quits Tray Buddy; the setup shows again at the next launch** (*Run setup again* just closes). Existing users (a settings file without the value, hooks installed) are marked done quietly and **never see it**. *Run setup again* in About opens it on demand.
+
+Built as `SetupWindow` + `SetupView`; the decision is `FirstRunSetup.Decide` in Core (`setupCompleted`: null in older files, 0 while started, then the setup's version). On a first run Start with Windows is turned on as the last step shows (not with *Run setup again*), not sooner, since someone who quits halfway never saw the switch. Moving choices onto the last step didn't change `FirstRunSetup.Version`: the choices are the same, so those who finished the setup don't see it again. Otherwise closing a window never ends the app (`DispatcherShutdownMode.OnExplicitShutdown`), and starting it again while the setup is open brings the setup back. Finish closes the window; there is no button to open the session window from it, since that window is placed by the mouse near the tray.
+
+Build order: Start with Windows ✅ → deploying the hook exe from the app's folder + the *Claude Code hooks* settings page (install, repair, remove) ✅ → the setup window ✅ → the first-run check and *Run setup again* ✅.
+
+### 4.7 Keyboard (agreed, built and checked live 2026-12-06)
+**The shortcut.** A system-wide shortcut opens the session list at the tray icon and hides it again; on by default, **Ctrl+Alt+Shift+K**. Why that one: Win+… shortcuts belong to Windows, which keeps claiming new ones; Ctrl+Shift+… are used by many apps, terminals and editors first, and a global shortcut takes the keys from all of them; Ctrl+Alt+… is AltGr on many keyboards (AltGr+E is €, AltGr+2 is @ on a Spanish one). Three modifiers are rarely bound by apps. It was Ctrl+Alt+Shift+C at first ("C for Claude"), but on the development PC something swallowed that combination before Windows delivered it, while K arrived (found live 2026-12-06).
+- `Hotkey` in Core (tested) reads and writes `"Ctrl+Alt+Shift+K"` and judges a shortcut: **at least two modifiers**; a warning for Ctrl+Alt alone (AltGr) and for the Windows key. Keys: letters, digits, F1–F24, Space and the navigation keys; no punctuation, whose key differs per layout.
+- `HotkeyService` registers it with `RegisterHotKey` on a hidden message-only window (`HotkeyWindow`). If another app has it, the General page warns, the tray menu shows no shortcut, and it is tried again every minute. Windows lets the app that gets a hotkey take the foreground, so the window comes up in front.
+- Registering can succeed and the keys still never arrive, when another program swallows them first (a low-level keyboard hook; seen live with Ctrl+Alt+Shift+C). Only a press tells, so the *Shortcut* card says *Press it once to check that it works* until one arrives, then *Works*.
+- The window opens at the tray icon (`Shell_NotifyIconGetRect`), or at the notification area when the icon is behind the ^ arrow, with the first session focused and its focus rectangle shown.
+- **Changing it:** a key-cap button opens a dialog that records the keys pressed and says at once whether they can be used: *Available*, *Available, with a catch* (the warnings above), *Already in use* (it registers the shortcut for a moment to know), or not allowed. *Use default* puts Ctrl+Alt+Shift+K back. The shortcut is let go of while the dialog is open, so it can be pressed in it. Tab, Enter, Space and Esc on their own still work the dialog.
+- Shown on the General settings page and on the setup's last step (§4.6).
+
+**Moving around without a mouse.**
+- Tray icon: Win+B, the arrows to it, then Enter or Space opens the session list like the shortcut; Shift+F10 opens its menu, whose first item is *Open sessions*.
+- Session list: see §4.2. A row that moves keeps the focus.
+- Settings: each page gives the focus to its first control (the home to its first section); Esc and Alt+← go back.
+- Setup: Next has the focus on each step; Alt+← goes back; Esc closes, asking first on a first run.
+- Esc, Alt+← and closing leave an open menu, list or dialog alone; it takes the key first. Tooltips don't count.
 
 ---
 
@@ -287,16 +354,20 @@ The JSON file and its model (`AppSettings`) exist since the row rework; the file
 
 The app's *Install hooks* command:
 1. Reads `~/.claude/settings.json` (creates it if missing) and saves a timestamped backup.
-2. **Merges** (never replaces) one entry per event, pointing at the installed `ClaudeTray.Hook.exe`, marked so we can find it again (by exact command path).
+2. **Merges** (never replaces) one entry per event, pointing at the installed `TrayBuddy.Hook.exe`, marked so we can find it again (by exact command path).
 3. Leaves the user's other hooks alone. *Uninstall* removes only our entries.
 4. Detects when our entries are missing or out of date (exe moved) and offers *Repair*.
+
+Where it's done: the session window's empty state, the tray menu, the **Claude Code hooks** settings page and the setup (§4.6). The page and the setup share `HookConnectionControl`: the state (`HookStatusText` in Core, the same words everywhere) with its Install / Repair button, the result of the last action with a link to the backup, and what installing changes. The page adds *Remove* (with a confirmation) and links to Claude Code's settings file and the hook program. The app installs in-process (`HookInstaller.InstallToFile`), not through the hook's `--install`, so it can show the backup and errors (for example a settings file that isn't valid JSON, which is left untouched). After installing, repairing or removing, every place says the same: Claude Code reads its hooks when a session starts, so the sessions already open must be restarted (they keep the old hooks until then). The empty state shows the result under its warning; the tray menu, with nothing on screen, sends it as a notification.
+
+**Deploying the program:** the app carries the hook in a `hook` folder beside its exe; installing first copies it to the fixed place (`HookDeployment`, when the files differ, retrying while Claude Code runs it). At startup a registered hook is replaced when the app carries another version, so an updated app updates its hook. A development build carries none and uses what `tools/dev/deploy-hook.ps1` deployed; putting the hook in that folder is part of packaging. *Remove* leaves the deployed program in place.
 
 Example of the result:
 ```json
 {
   "hooks": {
-    "Stop": [ { "hooks": [ { "type": "command", "command": "\"C:\\...\\ClaudeTray.Hook.exe\"", "timeout": 5 } ] } ],
-    "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command", "command": "\"C:\\...\\ClaudeTray.Hook.exe\"", "timeout": 5 } ] } ]
+    "Stop": [ { "hooks": [ { "type": "command", "command": "\"C:\\...\\TrayBuddy.Hook.exe\"", "timeout": 5 } ] } ],
+    "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command", "command": "\"C:\\...\\TrayBuddy.Hook.exe\"", "timeout": 5 } ] } ]
   }
 }
 ```
@@ -308,7 +379,7 @@ Example of the result:
 | Topic | Choice |
 |---|---|
 | Runtime | .NET 10 (LTS) |
-| UI | WinUI 3 / Windows App SDK (latest stable), **unpackaged** (simpler for a tray app + hook exe path; packaged MSIX can come later) |
+| UI | WinUI 3 / Windows App SDK (latest stable), **unpackaged** (simpler for a tray app + hook exe path), installed and updated with Velopack (§10) |
 | Tray | H.NotifyIcon.WinUI |
 | MVVM | CommunityToolkit.Mvvm |
 | Interop | CsWin32 (process tree, `SetForegroundWindow`, window lookup) |
@@ -324,25 +395,113 @@ Example of the result:
 | Phase | Goal | Done when |
 |---|---|---|
 | **0. Spike** ✅ | Register a logging hook for every event, use Claude Code normally (prompts, tools, permission yes/no, AskUserQuestion, Esc interrupt, subagents, `/compact`, `/clear`, exit, rate limit if possible). Save the payloads as test fixtures. | We have the real event sequences and the §1/§2 tables are confirmed or fixed. |
-| **1. Core + Hook** ✅ | `ClaudeTray.Core` state machine + aggregation, `ClaudeTray.Hook` AOT exe, unit tests replaying the fixtures. | Tests green (131), hook ~50–60 ms per event. |
+| **1. Core + Hook** ✅ | `TrayBuddy.Core` state machine + aggregation, `TrayBuddy.Hook` AOT exe, unit tests replaying the fixtures. | Tests green (131), hook ~50–60 ms per event. |
 | **2. Minimal tray** ✅ | WinUI app, pipe server, tray icon changes color with the aggregate state, tooltip. | Icon follows a real session live. |
 | **3. Session window** ✅ | Acrylic window on left click (§4.2): grouped live list, click row → focus terminal + mark seen, row context menu, empty state with hook install/repair. Right-click menu reduced to commands (§4.3). Placement math in Core with tests. | Matches the §4.2 mockup with 3+ real sessions; correct placement on each taskbar edge and on a second monitor; keyboard and Esc work; no flicker while events arrive. Verified on the primary and a second monitor with the taskbar at the bottom; other edges covered by the placement tests. Starting the exe again opens the window of the running instance. |
-| **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Process exit and interrupt detection are covered by unit tests of their parts (state machine, tail, detector) but not yet exercised end to end; try Esc during a turn and closing a terminal. |
-| **5. Notifications** | Toasts, DND, foreground suppression. | — |
-| **6. Polish** | Hook installer UI, settings window, start with Windows, icon set (light/dark, animation), packaging (zip or MSIX). | Installable by someone else. |
+| **4. Robustness** ✅ | ProcessWatcher, snapshots/startup recovery, TranscriptWatcher for interrupts and denials, single instance. | Kill a terminal / interrupt → correct state. Startup recovery verified live (7 journals: 6 dead dropped, the running session kept). Verified live (2026-12-04): closing the terminal window → `SessionEnd(other)` → Ended → removed after ~35 s; killing claude.exe → Unresponsive within 2 s → removed after exactly 2 min; Esc at a permission dialog (denial) and Esc while a tool runs → Idle within ~0.7 s via the transcript. Known gaps found: §2.4 items 6 and 7. |
+| **5. Notifications** ✅ | Toasts, DND, foreground suppression. | `ToastPlanner`, `DoNotDisturb` and the new settings are unit-tested (295 tests with the approved-permission fix). Verified live (2026-12-04): a toast 5 s after an unanswered permission; none when it's answered within 5 s, when its terminal is in front, or during DND (and none sent late once DND ends); Done toasts only for turns > 30 s; a toast is replaced or withdrawn when the session moves on; clicking it brings up the terminal and marks the session seen. DND was set through `settings.json`, not the tray menu. |
+| **6. Polish** (in progress) | Hook installer UI ✅ (the Claude Code hooks page, §5), settings ✅ (a view of the session window with a page per section), icons on session rows ✅, start with Windows ✅, keyboard shortcut and keyboard navigation ✅ (§4.7), icon set (light/dark, animation) ✅, app icon ✅, packaging (§10). | Installable by someone else. Icon set checked live (2026-12-04): the icon turns while working and pulses when a session needs you, and stops with `animateIcon` off; a changed ended-session retention applies. Settings view checked live (2026-12-04): opened with ⚙, every page reached and left with the back arrow, the preview following its toggles and hand edits to the file, rows with icons on and off, and the switch between views recorded without doubled or black frames (dark theme); closing mid-switch reopens correctly. Tray icon page checked live (2026-12-04): both styles on the page (dark, and light by forcing it) and on a dark taskbar, picking the style and turning animation off, and the preview moving only while the page is on screen. Also checked (2026-12-04): after closing on a settings page the window reopens on the sessions (reopened by starting the exe again, not with the tray icon), and the settings header at 125 % scale (dark theme). Not yet checked live: the tray menu's *Settings…*; keyboard use (Tab, Enter, Esc, Alt+←); Do not disturb and the drop-downs inside the flyout; the About links; the view switch in the light theme; switching the taskbar between light and dark; high contrast; the Simple icons on a light taskbar. Start with Windows checked live (2026-12-06). Not yet checked live either: the Claude Code hooks page (install, repair, remove, the backup link), deploying the hook from the app's folder, and the first-run setup (each step, closing midway, Finish, *Run setup again*, an existing user not seeing it). Keyboard shortcut and keyboard navigation checked live (2026-12-06): the shortcut opening and hiding the list at the tray icon, Enter and Shift+F10 on the icon, the shortcut in the tray menu, recording a new one, and Tab through the list, Settings and the setup. |
 
 ---
 
 ## 8. Decisions (agreed 2026-12-03)
 1. Toasts by default: Needs permission, Needs answer, Error. Done only for turns > 30 s.
-2. Packaging: unpackaged first, MSIX later.
-3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)*
+2. Packaging: unpackaged first, MSIX later. *(Revised 2026-12-07: unpackaged with Velopack for install and updates, §10.)*
+3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)* Clicking the session's notification counts too, and the opt-in `markSeenOnTerminalFocus` setting makes bringing its terminal window to the front count. *(Added 2026-12-04.)*
 4. Only Windows Terminal needs "focus" support.
-5. The hook is registered **once, globally**, in `~/.claude/settings.json`, pointing at a fixed copy in `%LOCALAPPDATA%\Programs\ClaudeTray\hook\` (dev: `tools/dev/deploy-hook.ps1`; the exe also has `--install`, `--uninstall`, `--status`).
+5. The hook is registered **once, globally**, in `~/.claude/settings.json`, pointing at a fixed copy in `%LOCALAPPDATA%\TrayBuddy\hook\` (dev: `tools/dev/deploy-hook.ps1`; the exe also has `--install`, `--uninstall`, `--status`).
 6. **Only sessions in a Windows Terminal window are shown** by default. Headless (`claude -p`) and editor-hosted sessions are tracked but hidden; a menu toggle shows them.
 7. **Left click opens an acrylic session window**, anchored above the tray corner and grouped by status (§4.2). **Right click is commands only** (§4.3).
+8. **The app is renamed Tray Buddy** (`TrayBuddy` in code, files and names), so it isn't tied to Claude Code if it later reports on other tools. Only git history keeps the old name: nobody else had installed it, so there is no migration code. *(Agreed 2026-12-07.)*
 
 ## 9. Verified toolchain (2026-12-03)
 - .NET SDK 10.0.402 builds an unpackaged WinUI 3 app with `dotnet build` (Microsoft.WindowsAppSDK 2.7.0 + H.NotifyIcon.WinUI 2.4.1).
 - Native AOT works through VS Build Tools 2026 (MSVC 14.51), but `vswhere.exe` must be on PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`).
 - Claude Code 2.1.335 (has hooks).
+
+## 10. Packaging, versioning and updates (agreed 2026-12-07, not started)
+
+Goal: someone else installs the app, and later versions (features, fixes) reach them on their own, without losing their settings or leaving Claude Code pointing at a missing hook.
+
+### 10.1 Where it stands
+- `dotnet publish` gives an unpackaged, self-contained folder with the AOT hook in `hook\`; it is zipped by hand. 96 MB zipped, 241 MB unpacked, much of it Windows App SDK parts the app doesn't use (DirectML, `Microsoft.Asg.SemanticIndex…`).
+- No version is set (everything is 1.0.0, `app.manifest` says `1.0.0.0`), and there are no git tags. About already shows `InformationalVersion`.
+- `settings.json` has no schema version, and `SettingsStore.Save` writes only the keys it knows: a key added by a newer version is lost when an older one saves.
+- Already ready for upgrades: `setupCompleted` + `FirstRunSetup.Version` (§4.6), and the hook copy in `%LOCALAPPDATA%\TrayBuddy\hook\`, which stays put while the app changes and is replaced at startup when the app carries another version (§5).
+
+### 10.2 Packaging: Velopack
+| Option | Updates | Why not / why |
+|---|---|---|
+| Zip | By hand | Fine for testers; no update path. |
+| MSIX (sideload or Store) | App Installer / Store | Sideloading needs a certificate the PC trusts; packaged apps get AppData writes redirected, which fights Claude Code running the hook from `%LOCALAPPDATA%`; Start with Windows and notification registration would change (`StartupTask`). The Store may come later as a second channel. |
+| Inno Setup / WiX | Write our own | A classic installer, but the updater is ours to build and keep. |
+| **Velopack** | Built in (GitHub Releases, delta packages, channels) | **Chosen.** Per-user, no admin, a fixed install path (`%LOCALAPPDATA%\<packId>\current\`) so the Run key and notification registration stay valid across updates; hooks for first run, update and uninstall. |
+| winget | Through winget | A channel, not a format: later, a manifest pointing at the Velopack `Setup.exe`. |
+
+- **packId `TrayBuddy`, files laid out the way Velopack expects** (agreed 2026-12-07, made in the rename to Tray Buddy, §8 decision 8). Velopack installs into `%LOCALAPPDATA%\<packId>\`, replaces only `current\` on an update, deletes the whole folder on uninstall, and advises `%AppData%\<packId>` for data that must outlive it:
+
+  ```
+  %APPDATA%\TrayBuddy\                 kept: what the user chose
+      settings.json
+      state.json                       (§10.4)
+  %LOCALAPPDATA%\TrayBuddy\            machine-local, disposable; Velopack's root
+      current\ Update.exe TrayBuddy.exe   (Velopack)
+      hook\TrayBuddy.Hook.exe          fixed path for Claude Code, outside current\ so updates leave it
+      sessions\*.jsonl
+      app.log, hook-errors.log
+  ```
+
+  No `%LOCALAPPDATA%\Programs\` folder. `AppPaths` stays a set of fixed paths, so development and zip builds behave like installed ones. To check when packaging: that `Setup.exe` installs into the folder when it already holds our files, and that the uninstall hook deletes it when `--installto` put the program elsewhere.
+- **Check Velopack first** (agreed 2026-12-07): it is young (0.x for a long time) and mostly one maintainer. Before adding the package, look at [its GitHub releases](https://github.com/velopack/velopack/releases) for the latest stable version and recent activity (checked 2026-12-07: the latest stable release is from 2026-09-29), and pin that version in `Directory.Packages.props`. Raise it only on purpose, never through a floating range.
+- **Updates behind an interface** (agreed 2026-12-07): the app talks to an `IUpdateService` (check, download, apply on exit, the current version and channel), and only `VelopackUpdateService` references Velopack. Everything that installs or uninstalls stays in plain classes that the Velopack hooks call (`HookInstaller`, `StartupEntry`). If Velopack stalls, Inno Setup + NetSparkle replaces only that class and the release workflow. Tests use a fake `IUpdateService`.
+- `VelopackApp.Build()…Run()` must run first, so the app gets its own `Main` (`DISABLE_XAML_GENERATED_MAIN`). The single-instance mutex stays.
+- **Uninstall cleans up after us:** deleting the root takes the hook, journals and logs; the uninstall hook removes our entries in `~/.claude/settings.json` (otherwise every Claude Code event runs a missing exe) and the Run value. Settings stay in `%APPDATA%`, so a reinstall finds them.
+
+### 10.3 Versioning (built 2026-12-07)
+- SemVer, **git tags as the only source** (`v0.1.0`): MinVer 8 in `Directory.Build.props` (`MinVerTagPrefix` `v`, `MinVerMinimumMajorMinor` 0.1), so App, Core and Hook share one number. A build on a tag is that version; any other commit is `0.1.0-alpha.0.<height>` until the first tag, then `<next patch>-alpha.0.<height>`. About shows it without the `+commit` part; the exe's file version is `X.Y.Z.0`.
+- MinVer needs the git history at build time: CI checks out with `fetch-depth: 0`.
+- `app.manifest` keeps `assemblyIdentity version="1.0.0.0"`: that is the side-by-side identity Windows uses for the manifest, not the app's version, and nothing shows it. The version people see comes from the file version resource.
+- `0.x` until the first public release; `feat` raises the minor, `fix` the patch, a breaking change the minor while below 1.0 (`bump-minor-pre-major`).
+- **release-please** (`.github/workflows/release-please.yml`, `release-please-config.json`, `.release-please-manifest.json`) runs on pushes to `main`: it reads the Conventional Commits, keeps a release PR open with the bump and `CHANGELOG.md`, and on merge tags `vX.Y.Z` and makes the GitHub release. The first release is 0.1.0. The `simple` release type also writes a `version.txt`; it is release-please's own record, and builds don't read it. The changelog is also the in-app release notes.
+- The repository must allow GitHub Actions to create pull requests (Settings → Actions → General).
+- **For step 5:** a tag or release made with the workflow's `GITHUB_TOKEN` does not start other workflows, so the release build runs as a job in the same workflow when release-please reports `release_created`, not on a tag push.
+
+### 10.4 Settings and state across versions
+- **Two files:** `settings.json` stays the user's preferences (hand-editable). A new app-owned `state.json` holds `lastRunVersion`, `firstInstalledVersion`, the last update check, a skipped version, and probably `setupCompleted`.
+- **`schemaVersion` in `settings.json`:** an integer separate from the app version, raised only when the format changes; missing means 1.
+- **Migrations on the raw JSON** before deserializing: an ordered list of steps (`n → n+1`, `JsonObject → JsonObject`) for renamed keys and changed types. A backup first (`settings.v{n}.bak.json`). Each step unit-tested against real old files kept as fixtures.
+- **Downgrade-safe:** `[JsonExtensionData]` keeps unknown keys when saving. A `schemaVersion` newer than the build knows is read as well as possible and never written.
+- **Upgrade steps:** when `lastRunVersion` differs from the running version, run one-off steps, show an "Updated to X — what's new" notification, then save the version.
+
+### 10.5 Everything else that outlives a version
+- **Claude Code hook entries:** if a version subscribes to more events, `Check` reports `NeedsRepair`. On a version change with our entries present, reinstall silently (it merges and backs up), so nobody has to click Repair.
+- **Hook ↔ app protocol:** a `v` field in the envelope (also written to the session journals). During an update an old hook can talk to a new app and the other way round, and old journals stay on disk: parsing tolerates unknown and missing fields, tested against the previous version's fixtures.
+
+### 10.6 Updates in the app
+- Check at startup and every few hours; download in the background; **apply on exit** (`WaitExitThenApplyUpdates`), so a running tray app is never interrupted. "Update available — restart to update" in the tray menu and on About.
+- Settings: `checkForUpdates`, `updateChannel` (stable / beta, Velopack channels) so fixes can go to testers first.
+
+### 10.7 Release pipeline (GitHub Actions)
+- **Every PR:** build and test, a zip as a CI artifact.
+- **A release** (a job after release-please reports `release_created`, §10.3): test; publish the app and the AOT hook into `hook\` (`windows-latest` has the C++ tools AOT needs); sign; `vpk pack`; `vpk upload github` (a release with `Setup.exe`, full and delta packages, notes).
+- **Signing:** unsigned, SmartScreen warns on `Setup.exe` and the app. Azure Trusted Signing (cheap, monthly) or SignPath's free plan for open source.
+
+### 10.8 Size
+Reference only the Windows App SDK parts the app uses (WinUI, notifications, app lifecycle) instead of the whole package, and measure the result. Deltas keep updates small either way; this is the first download.
+
+### 10.9 Order (one small PR each)
+1. Versioning: tags, MinVer, release-please.
+2. Settings `schemaVersion`, migrations, unknown keys kept; `state.json` with `lastRunVersion`.
+3. The envelope's `v` field; silent re-registration on a version change.
+4. Velopack: check and pin the version, `IUpdateService`, own `Main`, packId, uninstall cleanup.
+5. The release workflow (stable and beta channels, §10.10), then signing.
+6. Update UI and the "Get beta versions" switch.
+7. Size, then winget.
+
+### 10.10 Beta channel (agreed 2026-12-07)
+- **Versions:** SemVer prereleases, `v0.4.0-beta.1`, `-beta.2`, … then `v0.4.0`. MinVer reads prerelease tags, and SemVer orders them correctly (`0.4.0-beta.2` < `0.4.0` < `0.4.1-beta.1`).
+- **Branches:** a release tagged on `develop` is a beta (release-please in prerelease mode there); merging `develop` into `main` gives the stable version. A hotfix branched from `main` ships a stable fix without waiting for the beta.
+- **Publishing:** the workflow picks the channel from the tag. A prerelease tag runs `vpk pack --channel beta` and makes a GitHub pre-release; anything else goes to stable. Stable releases are also published to the beta channel so beta users get them. To check when building: how Velopack handles one version in two channels, or have the app read both feeds and take the newest.
+- **Joining:** a "Get beta versions" switch on About (`updateChannel`, §10.6), off by default. `VelopackUpdateService` sets the channel from it and tells the GitHub source to include pre-releases.
+- **Leaving:** turning the switch off keeps the beta until a stable version passes it; no downgrade by default. A "Go back to stable now" (Velopack's downgrade option) can come later. Either way the downgrade-safe settings in §10.4 are what make this safe.
+- **Visible:** About shows the full version with a "Beta" label; the "What's new" notification uses the beta's release notes; the hook is replaced on every version change, betas included (§5).

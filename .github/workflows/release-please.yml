@@ -1,0 +1,21 @@
+# Opens and updates a release PR from the Conventional Commits on main (version bump and
+# CHANGELOG.md); merging it tags vX.Y.Z and makes the GitHub release. MinVer reads that tag
+# at build time, so the tag is the only source of the version (PLAN.md §10.3).
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

@@ -6,7 +6,16 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
-    <Company>ClaudeTrayStatus</Company>
-    <Product>ClaudeTrayStatus</Product>
+    <Company>Tray Buddy</Company>
+    <Product>Tray Buddy</Product>
   </PropertyGroup>
+
+  <!-- One version for every project, read from the latest git tag (vX.Y.Z); see PLAN.md §10.3. -->
+  <PropertyGroup>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

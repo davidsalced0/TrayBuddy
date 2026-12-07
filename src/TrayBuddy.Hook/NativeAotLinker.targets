@@ -1,0 +1,34 @@
+<Project>
+  <!--
+    Workaround: Native AOT finds the MSVC linker through findvcvarsall.bat → vcvarsall.bat.
+    With VS Build Tools 2026, vcvarsall.bat calls vswhere.exe by name, prints
+    "'vswhere.exe' is not recognized…" when the VS Installer folder isn't on PATH, and that
+    text ends up inside the linker path (error MSB3073, exit code 123).
+
+    We run the same lookup ourselves with the Installer folder on PATH for that one command,
+    and tell the ILCompiler targets to use our result (IlcUseEnvironmentalTools only gates
+    their own lookup). Nothing changes when vswhere.exe is already on PATH.
+  -->
+  <Target Name="FindLinkerWithVsWhereOnPath"
+          BeforeTargets="SetupOSSpecificProps"
+          Condition="'$(PublishAot)' == 'true' and '$(OS)' == 'Windows_NT' and '$(ILCompilerTargetsPath)' != '' and '$(IlcUseEnvironmentalTools)' != 'true'">
+    <PropertyGroup>
+      <_TrayBuddyVsInstallerDir>$([System.Environment]::GetFolderPath(SpecialFolder.ProgramFilesX86))\Microsoft Visual Studio\Installer</_TrayBuddyVsInstallerDir>
+      <_TrayBuddyFindVcVarsAll>$([System.IO.Path]::GetDirectoryName('$(ILCompilerTargetsPath)'))\findvcvarsall.bat</_TrayBuddyFindVcVarsAll>
+      <_TrayBuddyTargetArch>$(_targetArchitecture)</_TrayBuddyTargetArch>
+      <_TrayBuddyTargetArch Condition="'$(_TrayBuddyTargetArch)' == ''">$(RuntimeIdentifier.Split('-')[1])</_TrayBuddyTargetArch>
+    </PropertyGroup>
+
+    <Exec Condition="Exists('$(_TrayBuddyFindVcVarsAll)')"
+          Command="&quot;$(_TrayBuddyFindVcVarsAll)&quot; $(_TrayBuddyTargetArch)"
+          EnvironmentVariables="PATH=$([MSBuild]::Escape('$(_TrayBuddyVsInstallerDir);$(PATH)'))"
+          IgnoreExitCode="true" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_FindVCVarsallOutput" />
+      <Output TaskParameter="ExitCode" PropertyName="_VCVarsAllFound" />
+    </Exec>
+
+    <PropertyGroup Condition="'$(_VCVarsAllFound)' == '0'">
+      <IlcUseEnvironmentalTools>true</IlcUseEnvironmentalTools>
+    </PropertyGroup>
+  </Target>
+</Project>
