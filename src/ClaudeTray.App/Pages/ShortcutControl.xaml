@@ -10,13 +10,23 @@
     <UserControl.Resources>
         <x:Double x:Key="SettingsCardWrapThreshold">0</x:Double>
         <x:Double x:Key="SettingsCardWrapNoIconThreshold">0</x:Double>
+
+        <!-- The switch and the keys read as one block. -->
+        <CornerRadius x:Key="SwitchCorners">4,4,0,0</CornerRadius>
+        <CornerRadius x:Key="KeysCorners">0,0,4,4</CornerRadius>
+        <Thickness x:Key="KeysBorder">1,0,1,1</Thickness>
     </UserControl.Resources>
 
-    <StackPanel Spacing="3">
-        <toolkit:SettingsCard Header="Keyboard shortcut" Description="Open and hide the session list from any app">
+    <StackPanel>
+        <toolkit:SettingsCard x:Name="SwitchCard" CornerRadius="{StaticResource SwitchCorners}" Header="Keyboard shortcut" Description="Open and hide the session list from any app">
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.Enabled, Mode=TwoWay}" AutomationProperties.Name="Keyboard shortcut" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Shortcut" Description="{x:Bind ViewModel.CheckText, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.Enabled, Mode=OneWay}">
+        <toolkit:SettingsCard x:Name="KeysCard" CornerRadius="{StaticResource KeysCorners}" BorderThickness="{StaticResource KeysBorder}" Header="Shortcut" Description="{x:Bind ViewModel.CheckText, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.Enabled, Mode=OneWay}">
+            <!-- The keys are wide: in a narrow view they go below the text. -->
+            <toolkit:SettingsCard.Resources>
+                <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+            </toolkit:SettingsCard.Resources>
             <Button Click="OnChange" AutomationProperties.Name="{x:Bind ViewModel.ChangeName, Mode=OneWay}" ToolTipService.ToolTip="Change the shortcut">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <local:KeyCaps Keys="{x:Bind ViewModel.Keys, Mode=OneWay}" FontSize="12" />
@@ -29,6 +39,7 @@
             Severity="Warning"
             IsClosable="False"
             IsOpen="{x:Bind ViewModel.HasWarning, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.HasWarning, Mode=OneWay}"
             Title="{x:Bind ViewModel.WarningTitle, Mode=OneWay}"
             Message="{x:Bind ViewModel.WarningMessage, Mode=OneWay}" />
     </StackPanel>

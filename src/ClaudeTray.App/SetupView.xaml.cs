@@ -46,7 +46,7 @@ internal sealed partial class SetupView : UserControl
         TitleIcon.Source = new BitmapImage(new Uri(picture)) { DecodePixelWidth = 32 };
 
         HookConnection.Content = new HookConnectionControl(hook);
-        ShortcutHost.Content = new ShortcutControl(shortcut);
+        ShortcutHost.Content = new ShortcutControl(shortcut, showIcon: true);
         _preview = new TrayPreview(settings);
         IconPreview.Content = _preview;
         _hook.PropertyChanged += OnHookChanged;
@@ -163,6 +163,7 @@ internal sealed partial class SetupView : UserControl
     {
         var allowed = _toasts.CanNotify;
         BlockedBar.IsOpen = !allowed;
+        BlockedBar.Visibility = allowed ? Visibility.Collapsed : Visibility.Visible; // closed, it would still take space
         TestButton.IsEnabled = allowed;
     }
 
