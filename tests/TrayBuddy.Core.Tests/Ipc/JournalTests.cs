@@ -21,6 +21,7 @@ public class JournalTests
         var line = Encoding.UTF8.GetString(bytes);
         var e = HookEventParser.ParseEnvelope(line)!;
 
+        Assert.StartsWith($$"""{"v":{{HookEnvelope.Version}},""", line, StringComparison.Ordinal);
         Assert.EndsWith("\n", line, StringComparison.Ordinal);
         Assert.Single(line.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal((ts, (int?)42, (DateTimeOffset?)start, (int?)7, "ls"), (e.Timestamp, e.ClaudePid, e.ClaudeStart, e.ShellPid, e.ToolSummary));

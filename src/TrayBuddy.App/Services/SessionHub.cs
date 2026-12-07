@@ -179,7 +179,7 @@ internal sealed class SessionHub : IAsyncDisposable
         var e = HookEventParser.ParseEnvelope(line);
         if (e is null)
         {
-            AppLog.Error("Ignored an unreadable pipe message");
+            AppLog.Error("Ignored a pipe message that is unreadable or from a newer hook");
             return;
         }
 
