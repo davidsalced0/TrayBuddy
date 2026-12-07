@@ -32,4 +32,12 @@
     <ProjectReference Include="..\ClaudeTray.Core\ClaudeTray.Core.csproj" />
   </ItemGroup>
 
+  <!--
+    dotnet publish of this unpackaged app leaves out its own ClaudeTray.pri, which holds the
+    compiled XAML: without it the app fails at start with "XAML parsing failed".
+  -->
+  <Target Name="PublishAppPri" AfterTargets="Publish">
+    <Copy SourceFiles="$(OutDir)$(TargetName).pri" DestinationFolder="$(PublishDir)" />
+  </Target>
+
 </Project>
