@@ -109,20 +109,29 @@
                                 <Button Content="Open notification settings" Click="OnOpenNotificationSettings" />
                             </InfoBar.ActionButton>
                         </InfoBar>
-                        <toolkit:SettingsExpander Header="Notifications" Description="When a session needs you, a turn ends with an error or a long turn finishes">
+                        <toolkit:SettingsExpander Header="Notifications" Description="When a session is done, needs you or has an error">
                             <toolkit:SettingsExpander.HeaderIcon>
                                 <FontIcon Glyph="&#xEA8F;" />
                             </toolkit:SettingsExpander.HeaderIcon>
                             <Button x:Name="TestButton" Content="Send a test" Click="OnTestNotification" AutomationProperties.Name="Send a test notification" />
                             <toolkit:SettingsExpander.Items>
-                                <toolkit:SettingsCard Header="When a session needs you" Description="A permission, a question or a plan to approve">
+                                <toolkit:SettingsCard Header="Session done" Description="A turn longer than 30 seconds finished; you can change that in Settings">
+                                    <toolkit:SettingsCard.HeaderIcon>
+                                        <FontIcon x:Name="DoneIcon" Glyph="&#xE73E;" />
+                                    </toolkit:SettingsCard.HeaderIcon>
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyDone, Mode=TwoWay}" AutomationProperties.Name="Notify when a session is done" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="Session needs you" Description="A permission, a question or a plan to approve">
+                                    <toolkit:SettingsCard.HeaderIcon>
+                                        <FontIcon x:Name="NeedsYouIcon" Glyph="&#xE7BA;" />
+                                    </toolkit:SettingsCard.HeaderIcon>
                                     <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyNeedsYou, Mode=TwoWay}" AutomationProperties.Name="Notify when a session needs you" />
                                 </toolkit:SettingsCard>
-                                <toolkit:SettingsCard Header="When a turn ends with an error">
-                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyErrors, Mode=TwoWay}" AutomationProperties.Name="Notify errors" />
-                                </toolkit:SettingsCard>
-                                <toolkit:SettingsCard Header="When a long turn finishes" Description="Longer than 30 seconds; you can change that in Settings">
-                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyDone, Mode=TwoWay}" AutomationProperties.Name="Notify finished turns" />
+                                <toolkit:SettingsCard Header="Session error" Description="A turn ended with an error">
+                                    <toolkit:SettingsCard.HeaderIcon>
+                                        <FontIcon x:Name="ErrorIcon" Glyph="&#xE711;" />
+                                    </toolkit:SettingsCard.HeaderIcon>
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyErrors, Mode=TwoWay}" AutomationProperties.Name="Notify when a session has an error" />
                                 </toolkit:SettingsCard>
                             </toolkit:SettingsExpander.Items>
                         </toolkit:SettingsExpander>

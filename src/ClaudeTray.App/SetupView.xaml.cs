@@ -2,6 +2,7 @@ using System.ComponentModel;
 using ClaudeTray.App.Pages;
 using ClaudeTray.App.Services;
 using ClaudeTray.App.ViewModels;
+using ClaudeTray.Core.Presentation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -35,6 +36,7 @@ internal sealed partial class SetupView : UserControl
         _toasts = toasts;
         _firstRun = firstRun;
         InitializeComponent();
+        StatusIconColors.Follow(this, (DoneIcon, StatusColor.Done), (NeedsYouIcon, StatusColor.NeedsYou), (ErrorIcon, StatusColor.Error));
 
         _steps = [WelcomeStep, HookStep, IconStep, DoneStep];
         Pips.NumberOfPages = _steps.Length;
