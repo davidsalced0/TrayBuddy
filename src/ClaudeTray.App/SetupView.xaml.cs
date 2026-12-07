@@ -2,6 +2,7 @@ using System.ComponentModel;
 using ClaudeTray.App.Pages;
 using ClaudeTray.App.Services;
 using ClaudeTray.App.ViewModels;
+using ClaudeTray.Core.Presentation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -35,6 +36,7 @@ internal sealed partial class SetupView : UserControl
         _toasts = toasts;
         _firstRun = firstRun;
         InitializeComponent();
+        StatusIconColors.Follow(this, (DoneIcon, StatusColor.Done), (NeedsYouIcon, StatusColor.NeedsYou), (ErrorIcon, StatusColor.Error));
 
         _steps = [WelcomeStep, HookStep, IconStep, DoneStep];
         Pips.NumberOfPages = _steps.Length;
@@ -44,7 +46,7 @@ internal sealed partial class SetupView : UserControl
         TitleIcon.Source = new BitmapImage(new Uri(picture)) { DecodePixelWidth = 32 };
 
         HookConnection.Content = new HookConnectionControl(hook);
-        ShortcutHost.Content = new ShortcutControl(shortcut);
+        ShortcutHost.Content = new ShortcutControl(shortcut, showIcon: true);
         _preview = new TrayPreview(settings);
         IconPreview.Content = _preview;
         _hook.PropertyChanged += OnHookChanged;
@@ -161,6 +163,7 @@ internal sealed partial class SetupView : UserControl
     {
         var allowed = _toasts.CanNotify;
         BlockedBar.IsOpen = !allowed;
+        BlockedBar.Visibility = allowed ? Visibility.Collapsed : Visibility.Visible; // closed, it would still take space
         TestButton.IsEnabled = allowed;
     }
 

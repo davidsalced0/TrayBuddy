@@ -1,6 +1,7 @@
 using ClaudeTray.App.Services;
 using ClaudeTray.App.ViewModels;
 using ClaudeTray.Core.Notifications;
+using ClaudeTray.Core.Presentation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -16,6 +17,7 @@ internal sealed partial class NotificationsPage : UserControl
         ViewModel = viewModel;
         _actions = actions;
         InitializeComponent();
+        StatusIconColors.Follow(this, (DoneIcon, StatusColor.Done), (NeedsYouIcon, StatusColor.NeedsYou), (ErrorIcon, StatusColor.Error));
     }
 
     public SettingsViewModel ViewModel { get; }

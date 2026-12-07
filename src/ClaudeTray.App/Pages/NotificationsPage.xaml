@@ -11,35 +11,54 @@
     <UserControl.Resources>
         <x:Double x:Key="SettingsCardWrapThreshold">0</x:Double>
         <x:Double x:Key="SettingsCardWrapNoIconThreshold">0</x:Double>
+
+        <!-- A notification type and its time setting read as one block. -->
+        <CornerRadius x:Key="TypeCorners">4,4,0,0</CornerRadius>
+        <CornerRadius x:Key="TimeCorners">0,0,4,4</CornerRadius>
+        <Thickness x:Key="TimeBorder">1,0,1,1</Thickness>
+        <Thickness x:Key="TimePadding">58,12,16,12</Thickness>
     </UserControl.Resources>
 
     <StackPanel Spacing="3">
-        <toolkit:SettingsCard Header="When a session needs you" Description="A permission, a question or a plan to approve">
-            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.NotifyNeedsYou, Mode=TwoWay}" AutomationProperties.Name="Notify when a session needs you" />
+        <StackPanel>
+            <toolkit:SettingsCard Header="Session done" Description="A long turn finished" CornerRadius="{StaticResource TypeCorners}">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon x:Name="DoneIcon" Glyph="&#xE73E;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.NotifyDone, Mode=TwoWay}" AutomationProperties.Name="Notify when a session is done" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard CornerRadius="{StaticResource TimeCorners}" BorderThickness="{StaticResource TimeBorder}" Padding="{StaticResource TimePadding}" Header="A turn is long after (seconds)" Description="0 notifies every finished turn" IsEnabled="{x:Bind ViewModel.NotifyDone, Mode=OneWay}">
+                <toolkit:SettingsCard.Resources>
+                    <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                    <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                </toolkit:SettingsCard.Resources>
+                <NumberBox Width="130" Minimum="0" Maximum="{x:Bind vm:SettingsViewModel.MaxDoneNotificationMinSeconds}" SpinButtonPlacementMode="Inline"
+                           Value="{x:Bind ViewModel.DoneNotificationMinSeconds, Mode=TwoWay}" AutomationProperties.Name="Long turn, in seconds" />
+            </toolkit:SettingsCard>
+        </StackPanel>
+        <StackPanel>
+            <toolkit:SettingsCard Header="Session needs you" Description="A permission, a question or a plan to approve" CornerRadius="{StaticResource TypeCorners}">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon x:Name="NeedsYouIcon" Glyph="&#xE7BA;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.NotifyNeedsYou, Mode=TwoWay}" AutomationProperties.Name="Notify when a session needs you" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard CornerRadius="{StaticResource TimeCorners}" BorderThickness="{StaticResource TimeBorder}" Padding="{StaticResource TimePadding}" Header="Wait before notifying (seconds)" Description="Permissions and plans also wait about 6 seconds for Claude Code to confirm they're still waiting" IsEnabled="{x:Bind ViewModel.NotifyNeedsYou, Mode=OneWay}">
+                <toolkit:SettingsCard.Resources>
+                    <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                    <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                </toolkit:SettingsCard.Resources>
+                <NumberBox Width="130" Minimum="0" Maximum="{x:Bind vm:SettingsViewModel.MaxNotificationDelaySeconds}" SpinButtonPlacementMode="Inline"
+                           Value="{x:Bind ViewModel.NotificationDelaySeconds, Mode=TwoWay}" AutomationProperties.Name="Wait before notifying, in seconds" />
+            </toolkit:SettingsCard>
+        </StackPanel>
+        <toolkit:SettingsCard Header="Session error" Description="A turn ended with an error">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon x:Name="ErrorIcon" Glyph="&#xE711;" />
+            </toolkit:SettingsCard.HeaderIcon>
+            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.NotifyErrors, Mode=TwoWay}" AutomationProperties.Name="Notify when a session has an error" />
         </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Wait before notifying (seconds)" Description="Permissions and plans also wait about 6 seconds for Claude Code to confirm they're still waiting">
-            <toolkit:SettingsCard.Resources>
-                <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
-                <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
-            </toolkit:SettingsCard.Resources>
-            <NumberBox Width="130" Minimum="0" Maximum="{x:Bind vm:SettingsViewModel.MaxNotificationDelaySeconds}" SpinButtonPlacementMode="Inline"
-                       Value="{x:Bind ViewModel.NotificationDelaySeconds, Mode=TwoWay}" AutomationProperties.Name="Wait before notifying, in seconds" />
-        </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="When a turn ends with an error">
-            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.NotifyErrors, Mode=TwoWay}" AutomationProperties.Name="Notify errors" />
-        </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="When a long turn finishes">
-            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.NotifyDone, Mode=TwoWay}" AutomationProperties.Name="Notify finished turns" />
-        </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="A turn is long after (seconds)" Description="0 notifies every finished turn" IsEnabled="{x:Bind ViewModel.NotifyDone, Mode=OneWay}">
-            <toolkit:SettingsCard.Resources>
-                <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
-                <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
-            </toolkit:SettingsCard.Resources>
-            <NumberBox Width="130" Minimum="0" Maximum="{x:Bind vm:SettingsViewModel.MaxDoneNotificationMinSeconds}" SpinButtonPlacementMode="Inline"
-                       Value="{x:Bind ViewModel.DoneNotificationMinSeconds, Mode=TwoWay}" AutomationProperties.Name="Long turn, in seconds" />
-        </toolkit:SettingsCard>
-        <toolkit:SettingsCard Header="Do not disturb" Description="{x:Bind ViewModel.DoNotDisturbText, Mode=OneWay}">
+        <toolkit:SettingsCard Margin="0,12,0,0" Header="Do not disturb" Description="{x:Bind ViewModel.DoNotDisturbText, Mode=OneWay}">
             <DropDownButton Content="Change">
                 <DropDownButton.Flyout>
                     <MenuFlyout Placement="BottomEdgeAlignedRight">
