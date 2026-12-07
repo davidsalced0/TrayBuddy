@@ -1,3 +1,4 @@
+using TrayBuddy.App.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Velopack;
@@ -15,7 +16,9 @@ internal static class Program
     {
         // The installer starts the app with --veloapp-* arguments to run its hooks; those runs end here.
         // It also applies an update that was downloaded but not yet applied, and restarts the app.
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => UninstallCleanup.Run())
+            .Run();
 
         // What the generated Main does.
         WinRT.ComWrappersSupport.InitializeComWrappers();
