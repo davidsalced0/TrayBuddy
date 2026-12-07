@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using TrayBuddy.App.Services;
 using TrayBuddy.Core.Notifications;
@@ -132,8 +131,7 @@ internal sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    public static string Version =>
-        typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
+    public static string Version => AppVersion.Current;
 
     /// <summary>Also reads the startup entry again, which Task Manager may have changed.</summary>
     public void Refresh()
