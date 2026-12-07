@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TrayBuddy.App.SetupView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+
+    <UserControl.Resources>
+        <Style x:Key="StepTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="StepText" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="Margin" Value="0,0,0,16" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="SectionHeading" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Margin" Value="2,24,0,6" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+            <Setter Property="CharacterSpacing" Value="60" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto" KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
+            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
+        </Grid.KeyboardAccelerators>
+        <!-- The title bar area, so the Mica backdrop reaches the top. -->
+        <Grid x:Name="TitleBar" Height="40" ColumnDefinitions="Auto,*">
+            <Image x:Name="TitleIcon" Width="16" Height="16" Margin="16,0,0,0" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Text="Claude Tray setup" Style="{StaticResource CaptionTextBlockStyle}" />
+        </Grid>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="40,16,40,24" MaxWidth="560">
+
+                <!-- 1. Welcome -->
+                <StackPanel x:Name="WelcomeStep" VerticalAlignment="Center" Spacing="4" Padding="0,24,0,0">
+                    <Image x:Name="WelcomeIcon" Width="96" Height="96" Margin="0,0,0,20" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Text="Welcome to Claude Tray" HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource StepTitle}" />
+                    <TextBlock
+                        HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="420"
+                        Style="{StaticResource StepText}"
+                        Text="See every Claude Code session at a glance from the taskbar, and get told when one needs you. A few choices and you're set." />
+                </StackPanel>
+
+                <!-- 2. Connect to Claude Code -->
+                <StackPanel x:Name="HookStep" Visibility="Collapsed">
+                    <TextBlock Text="Connect to Claude Code" Style="{StaticResource StepTitle}" />
+                    <TextBlock Style="{StaticResource StepText}" Text="Claude Code tells Claude Tray what each session is doing through a hook: a small program it runs at each step." />
+                    <ContentPresenter x:Name="HookConnection" />
+                    <TextBlock
+                        x:Name="SkipNote"
+                        Margin="0,12,0,0"
+                        Style="{StaticResource Note}"
+                        Text="You can skip this for now, but no sessions will show up until the hook is installed. It's also in Settings, under Claude Code hooks." />
+                </StackPanel>
+
+                <!-- 3. Tray icon -->
+                <StackPanel x:Name="IconStep" Visibility="Collapsed" Spacing="3">
+                    <TextBlock Text="Pick a tray icon" Style="{StaticResource StepTitle}" />
+                    <TextBlock Style="{StaticResource StepText}" Text="The icon shows the most urgent session: its color and its moves tell you what's going on without opening anything." />
+                    <ContentPresenter x:Name="IconPreview" Margin="0,0,0,12" />
+                    <toolkit:SettingsCard Header="Icon style">
+                        <ComboBox MinWidth="130" SelectedIndex="{x:Bind Settings.TrayIconStyleIndex, Mode=TwoWay}" AutomationProperties.Name="Icon style">
+                            <ComboBoxItem Content="Buddy" />
+                            <ComboBoxItem Content="Simple" />
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Animate the icon" Description="{x:Bind Settings.AnimateIconDescription, Mode=OneWay}">
+                        <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.AnimateIcon, Mode=TwoWay}" AutomationProperties.Name="Animate the icon" />
+                    </toolkit:SettingsCard>
+                </StackPanel>
+
+                <!-- 4. All set -->
+                <StackPanel x:Name="DoneStep" Visibility="Collapsed">
+                    <TextBlock Text="You're all set" Style="{StaticResource StepTitle}" />
+                    <TextBlock x:Name="DoneText" Style="{StaticResource StepText}" />
+                    <toolkit:SettingsCard Header="Keep the icon in sight" Description="Windows puts new icons behind the ^ arrow. Under Other system tray icons, turn on Claude Tray to keep it on the taskbar.">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE75B;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Button Content="Open taskbar settings" Click="OnOpenTaskbarSettings" />
+                    </toolkit:SettingsCard>
+
+                    <TextBlock Text="YOUR PREFERENCES" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+                    <StackPanel Spacing="3">
+                        <toolkit:SettingsCard Header="Start with Windows" Description="Open in the tray when you sign in, so your sessions always show">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7E8;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
+                        </toolkit:SettingsCard>
+                        <ContentPresenter x:Name="ShortcutHost" HorizontalContentAlignment="Stretch" />
+                        <InfoBar
+                            x:Name="BlockedBar"
+                            Visibility="Collapsed"
+                            Margin="0,4,0,0"
+                            IsClosable="False"
+                            Severity="Warning"
+                            Title="Windows is blocking Claude Tray's notifications"
+                            Message="Turn them on for Claude Tray in Windows Settings, or none will show.">
+                            <InfoBar.ActionButton>
+                                <Button Content="Open notification settings" Click="OnOpenNotificationSettings" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                        <toolkit:SettingsExpander IsExpanded="True" Header="Notifications" Description="When a session is done, needs you or has an error">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xEA8F;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
+                            <Button x:Name="TestButton" Content="Send a test" Click="OnTestNotification" AutomationProperties.Name="Send a test notification" />
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard Header="Session done" Description="A turn longer than 30 seconds finished; you can change that in Settings">
+                                    <toolkit:SettingsCard.HeaderIcon>
+                                        <FontIcon x:Name="DoneIcon" Glyph="&#xE73E;" />
+                                    </toolkit:SettingsCard.HeaderIcon>
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyDone, Mode=TwoWay}" AutomationProperties.Name="Notify when a session is done" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="Session needs you" Description="A permission, a question or a plan to approve">
+                                    <toolkit:SettingsCard.HeaderIcon>
+                                        <FontIcon x:Name="NeedsYouIcon" Glyph="&#xE7BA;" />
+                                    </toolkit:SettingsCard.HeaderIcon>
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyNeedsYou, Mode=TwoWay}" AutomationProperties.Name="Notify when a session needs you" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="Session error" Description="A turn ended with an error">
+                                    <toolkit:SettingsCard.HeaderIcon>
+                                        <FontIcon x:Name="ErrorIcon" Glyph="&#xE711;" />
+                                    </toolkit:SettingsCard.HeaderIcon>
+                                    <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind Settings.NotifyErrors, Mode=TwoWay}" AutomationProperties.Name="Notify when a session has an error" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
+                    </StackPanel>
+                    <TextBlock
+                        Margin="0,16,0,0"
+                        Style="{StaticResource Note}"
+                        Text="Everything you chose here can be changed later in Settings: click the icon, then the gear at the bottom." />
+
+                    <TextBlock Text="TIPS" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+                    <StackPanel Spacing="3">
+                        <toolkit:SettingsCard Header="Choose what each session shows" Description="Git branch, uncommitted changes, memory, timers and more. Turn each on or off in Settings, under Session list.">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8FD;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                        </toolkit:SettingsCard>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <Border
+            Grid.Row="2"
+            Padding="24,16"
+            BorderThickness="0,1,0,0"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <Grid ColumnDefinitions="*,Auto">
+                <PipsPager
+                    x:Name="Pips"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False"
+                    IsTabStop="False"
+                    PreviousButtonVisibility="Collapsed"
+                    NextButtonVisibility="Collapsed" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="BackButton" Content="Back" MinWidth="96" Click="OnBack" />
+                    <Button x:Name="NextButton" MinWidth="96" Style="{StaticResource AccentButtonStyle}" Click="OnNext" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

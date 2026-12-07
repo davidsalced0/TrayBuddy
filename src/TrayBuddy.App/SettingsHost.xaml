@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TrayBuddy.App.SettingsHost"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="Root" RowDefinitions="Auto,Auto,*" XYFocusKeyboardNavigation="Enabled" KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Escape" Invoked="OnBackKey" />
+            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
+        </Grid.KeyboardAccelerators>
+
+        <StackPanel Orientation="Horizontal" Margin="12,12,18,10" Spacing="10">
+            <Button
+                x:Name="BackButton"
+                Background="Transparent"
+                BorderThickness="0"
+                Width="40"
+                Height="40"
+                Padding="0"
+                Click="OnBackClick"
+                AutomationProperties.Name="Back">
+                <FontIcon Glyph="&#xE72B;" FontSize="14" />
+            </Button>
+            <!-- Tight bounds: centered on its capitals, the title lines up with the arrow beside it. -->
+            <TextBlock x:Name="Heading" VerticalAlignment="Center" TextLineBounds="Tight" Style="{StaticResource SubtitleTextBlockStyle}" />
+        </StackPanel>
+
+        <!-- The part of a page that doesn't scroll away, such as the session list's preview. -->
+        <ContentPresenter x:Name="PinnedContent" Grid.Row="1" Margin="12,0,12,10" HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ContentPresenter x:Name="PageContent" Margin="12,0,12,6" HorizontalContentAlignment="Stretch" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>

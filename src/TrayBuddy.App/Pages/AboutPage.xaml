@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TrayBuddy.App.Pages.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:TrayBuddy.App.ViewModels">
+
+    <StackPanel Spacing="3">
+        <toolkit:SettingsCard Header="Claude Tray" Description="{x:Bind vm:SettingsViewModel.Version}">
+            <StackPanel Orientation="Horizontal">
+                <HyperlinkButton Content="Settings file" Click="OnOpenSettingsFile" />
+                <HyperlinkButton Content="Log" Click="OnOpenLog" />
+                <HyperlinkButton Content="Data folder" Click="OnOpenDataFolder" />
+            </StackPanel>
+        </toolkit:SettingsCard>
+        <toolkit:SettingsCard Header="Setup" Description="The welcome steps: Claude Code hook, Start with Windows, tray icon and notifications">
+            <Button Content="Run setup again" Click="OnRunSetup" />
+        </toolkit:SettingsCard>
+    </StackPanel>
+</UserControl>
