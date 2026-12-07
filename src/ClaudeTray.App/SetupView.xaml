@@ -100,6 +100,7 @@
                         <ContentPresenter x:Name="ShortcutHost" HorizontalContentAlignment="Stretch" />
                         <InfoBar
                             x:Name="BlockedBar"
+                            Visibility="Collapsed"
                             Margin="0,4,0,0"
                             IsClosable="False"
                             Severity="Warning"
