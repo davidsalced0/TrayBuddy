@@ -412,6 +412,7 @@ Example of the result:
 5. The hook is registered **once, globally**, in `~/.claude/settings.json`, pointing at a fixed copy in `%LOCALAPPDATA%\Programs\ClaudeTray\hook\` (dev: `tools/dev/deploy-hook.ps1`; the exe also has `--install`, `--uninstall`, `--status`).
 6. **Only sessions in a Windows Terminal window are shown** by default. Headless (`claude -p`) and editor-hosted sessions are tracked but hidden; a menu toggle shows them.
 7. **Left click opens an acrylic session window**, anchored above the tray corner and grouped by status (§4.2). **Right click is commands only** (§4.3).
+8. **The app is renamed Tray Buddy** (`TrayBuddy` in code, files and names), so it isn't tied to Claude Code if it later reports on other tools. Only git history keeps the old name: nobody else had installed it, so there is no migration code. *(Agreed 2026-12-07.)*
 
 ## 9. Verified toolchain (2026-12-03)
 - .NET SDK 10.0.402 builds an unpackaged WinUI 3 app with `dotnet build` (Microsoft.WindowsAppSDK 2.7.0 + H.NotifyIcon.WinUI 2.4.1).
@@ -437,9 +438,22 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 | **Velopack** | Built in (GitHub Releases, delta packages, channels) | **Chosen.** Per-user, no admin, a fixed install path (`%LOCALAPPDATA%\<packId>\current\`) so the Run key and notification registration stay valid across updates; hooks for first run, update and uninstall. |
 | winget | Through winget | A channel, not a format: later, a manifest pointing at the Velopack `Setup.exe`. |
 
-- **packId must not be `ClaudeTray`:** Velopack installs into `%LOCALAPPDATA%\<packId>` and deletes it on uninstall, and our data lives in `%LOCALAPPDATA%\ClaudeTray`. Use `ClaudeTrayStatus` (or move the data folder).
+- **packId `TrayBuddy`, files laid out the way Velopack expects** (agreed 2026-12-07, made in the rename to Tray Buddy, §8 decision 8). Velopack installs into `%LOCALAPPDATA%\<packId>\`, replaces only `current\` on an update, deletes the whole folder on uninstall, and advises `%AppData%\<packId>` for data that must outlive it:
+
+  ```
+  %APPDATA%\TrayBuddy\                 kept: what the user chose
+      settings.json
+      state.json                       (§10.4)
+  %LOCALAPPDATA%\TrayBuddy\            machine-local, disposable; Velopack's root
+      current\ Update.exe TrayBuddy.exe   (Velopack)
+      hook\TrayBuddy.Hook.exe          fixed path for Claude Code, outside current\ so updates leave it
+      sessions\*.jsonl
+      app.log, hook-errors.log
+  ```
+
+  No `%LOCALAPPDATA%\Programs\` folder. `AppPaths` stays a set of fixed paths, so development and zip builds behave like installed ones. To check when packaging: that `Setup.exe` installs into the folder when it already holds our files, and that the uninstall hook deletes it when `--installto` put the program elsewhere.
 - `VelopackApp.Build()…Run()` must run first, so the app gets its own `Main` (`DISABLE_XAML_GENERATED_MAIN`). The single-instance mutex stays.
-- **Uninstall cleans up after us:** our entries in `~/.claude/settings.json` (otherwise every Claude Code event runs a missing exe), the Run key and the deployed hook. Asks whether to keep `settings.json`.
+- **Uninstall cleans up after us:** deleting the root takes the hook, journals and logs; the uninstall hook removes our entries in `~/.claude/settings.json` (otherwise every Claude Code event runs a missing exe) and the Run value. Settings stay in `%APPDATA%`, so a reinstall finds them.
 
 ### 10.3 Versioning
 - SemVer, **git tags as the only source** (`v0.1.0`): MinVer (or CI passing `-p:Version=` from the tag) through `Directory.Build.props`, so App, Core and Hook share one number. `app.manifest` stops hard-coding it.
