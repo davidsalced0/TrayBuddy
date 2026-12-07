@@ -34,7 +34,7 @@
         <!-- The title bar area, so the Mica backdrop reaches the top. -->
         <Grid x:Name="TitleBar" Height="40" ColumnDefinitions="Auto,*">
             <Image x:Name="TitleIcon" Width="16" Height="16" Margin="16,0,0,0" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Text="Claude Tray setup" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Text="Tray Buddy setup" Style="{StaticResource CaptionTextBlockStyle}" />
         </Grid>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -43,7 +43,7 @@
                 <!-- 1. Welcome -->
                 <StackPanel x:Name="WelcomeStep" VerticalAlignment="Center" Spacing="4" Padding="0,24,0,0">
                     <Image x:Name="WelcomeIcon" Width="96" Height="96" Margin="0,0,0,20" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Text="Welcome to Claude Tray" HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource StepTitle}" />
+                    <TextBlock Text="Welcome to Tray Buddy" HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource StepTitle}" />
                     <TextBlock
                         HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="420"
                         Style="{StaticResource StepText}"
@@ -53,7 +53,7 @@
                 <!-- 2. Connect to Claude Code -->
                 <StackPanel x:Name="HookStep" Visibility="Collapsed">
                     <TextBlock Text="Connect to Claude Code" Style="{StaticResource StepTitle}" />
-                    <TextBlock Style="{StaticResource StepText}" Text="Claude Code tells Claude Tray what each session is doing through a hook: a small program it runs at each step." />
+                    <TextBlock Style="{StaticResource StepText}" Text="Claude Code tells Tray Buddy what each session is doing through a hook: a small program it runs at each step." />
                     <ContentPresenter x:Name="HookConnection" />
                     <TextBlock
                         x:Name="SkipNote"
@@ -82,7 +82,7 @@
                 <StackPanel x:Name="DoneStep" Visibility="Collapsed">
                     <TextBlock Text="You're all set" Style="{StaticResource StepTitle}" />
                     <TextBlock x:Name="DoneText" Style="{StaticResource StepText}" />
-                    <toolkit:SettingsCard Header="Keep the icon in sight" Description="Windows puts new icons behind the ^ arrow. Under Other system tray icons, turn on Claude Tray to keep it on the taskbar.">
+                    <toolkit:SettingsCard Header="Keep the icon in sight" Description="Windows puts new icons behind the ^ arrow. Under Other system tray icons, turn on Tray Buddy to keep it on the taskbar.">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE75B;" />
                         </toolkit:SettingsCard.HeaderIcon>
@@ -104,8 +104,8 @@
                             Margin="0,4,0,0"
                             IsClosable="False"
                             Severity="Warning"
-                            Title="Windows is blocking Claude Tray's notifications"
-                            Message="Turn them on for Claude Tray in Windows Settings, or none will show.">
+                            Title="Windows is blocking Tray Buddy's notifications"
+                            Message="Turn them on for Tray Buddy in Windows Settings, or none will show.">
                             <InfoBar.ActionButton>
                                 <Button Content="Open notification settings" Click="OnOpenNotificationSettings" />
                             </InfoBar.ActionButton>

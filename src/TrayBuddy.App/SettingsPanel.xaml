@@ -15,7 +15,7 @@
     <Grid RowDefinitions="Auto,*">
         <!-- The title bar area, so the Mica backdrop reaches the top. -->
         <Grid x:Name="TitleBar" Height="40">
-            <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Text="Claude Tray settings" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Text="Tray Buddy settings" Style="{StaticResource CaptionTextBlockStyle}" />
         </Grid>
 
         <ScrollViewer Grid.Row="1">
@@ -107,7 +107,7 @@
                 </toolkit:SettingsCard>
 
                 <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
-                <toolkit:SettingsCard Header="Claude Tray" Description="{x:Bind vm:SettingsViewModel.Version}">
+                <toolkit:SettingsCard Header="Tray Buddy" Description="{x:Bind vm:SettingsViewModel.Version}">
                     <StackPanel Orientation="Horizontal">
                         <HyperlinkButton Content="Settings file" Click="OnOpenSettingsFile" />
                         <HyperlinkButton Content="Log" Click="OnOpenLog" />

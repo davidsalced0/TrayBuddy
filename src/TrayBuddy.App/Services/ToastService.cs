@@ -82,7 +82,7 @@ internal sealed class ToastService : IDisposable
     }
 
     /// <summary>Shows a notification that only says notifications work (the setup's test button).</summary>
-    public void ShowTest() => ShowMessage("Notifications are on", "Claude Tray will tell you here when a session needs you.");
+    public void ShowTest() => ShowMessage("Notifications are on", "Tray Buddy will tell you here when a session needs you.");
 
     /// <summary>The session whose notification started this process, if a click on one did.</summary>
     public static string? LaunchSessionId()

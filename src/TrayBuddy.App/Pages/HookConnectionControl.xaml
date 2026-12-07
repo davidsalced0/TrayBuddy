@@ -44,6 +44,6 @@
             TextWrapping="Wrap"
             Style="{StaticResource CaptionTextBlockStyle}"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Text="Installing adds Claude Tray's hook to each Claude Code event in your Claude Code settings (~/.claude/settings.json). The file is backed up first, and your other settings and hooks stay as they are. Claude Code reads its hooks when a session starts, so restart the sessions that are already open afterwards." />
+            Text="Installing adds Tray Buddy's hook to each Claude Code event in your Claude Code settings (~/.claude/settings.json). The file is backed up first, and your other settings and hooks stay as they are. Claude Code reads its hooks when a session starts, so restart the sessions that are already open afterwards." />
     </StackPanel>
 </UserControl>

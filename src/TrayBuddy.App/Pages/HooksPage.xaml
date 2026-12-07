@@ -15,7 +15,7 @@
     <StackPanel Spacing="3">
         <ContentPresenter x:Name="Connection" Margin="0,0,0,12" />
 
-        <toolkit:SettingsCard Header="Remove from Claude Code" Description="Sessions stop reporting to Claude Tray. Your other hooks stay.">
+        <toolkit:SettingsCard Header="Remove from Claude Code" Description="Sessions stop reporting to Tray Buddy. Your other hooks stay.">
             <Button x:Name="RemoveButton" Content="Remove" IsEnabled="{x:Bind ViewModel.CanRemove, Mode=OneWay}" Click="OnRemoveClick" AutomationProperties.Name="Remove the hook from Claude Code">
                 <!-- Shown by OnRemoveClick. -->
                 <FlyoutBase.AttachedFlyout>
@@ -23,7 +23,7 @@
                         <StackPanel Spacing="12" MaxWidth="260">
                             <TextBlock Text="Remove the hook?" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock
-                                Text="Claude Tray won't see your sessions until you install it again. Your Claude Code settings are backed up first."
+                                Text="Tray Buddy won't see your sessions until you install it again. Your Claude Code settings are backed up first."
                                 TextWrapping="Wrap"
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

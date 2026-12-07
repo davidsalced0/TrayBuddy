@@ -31,7 +31,7 @@ internal sealed class SettingsWindow : Window
         _viewModel = new SettingsViewModel(settings, new StartupService());
         _panel = new SettingsPanel(_viewModel, actions, settings);
 
-        Title = "Claude Tray settings";
+        Title = "Tray Buddy settings";
         SystemBackdrop = new MicaBackdrop();
         Content = _panel;
         ExtendsContentIntoTitleBar = true;

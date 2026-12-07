@@ -45,7 +45,7 @@ internal sealed class SetupWindow : Window
         _view.CloseRequested += (_, _) => Close(); // Esc: asks first, like the close button
         AppWindow.Closing += OnClosing;
 
-        Title = "Claude Tray setup";
+        Title = "Tray Buddy setup";
         SystemBackdrop = new MicaBackdrop();
         Content = _view;
         ExtendsContentIntoTitleBar = true;
@@ -111,7 +111,7 @@ internal sealed class SetupWindow : Window
             XamlRoot = _view.XamlRoot,
             RequestedTheme = _view.RequestedTheme,
             Title = "Quit the setup?",
-            Content = "Claude Tray will close too. The setup starts again the next time you open Claude Tray.",
+            Content = "Tray Buddy will close too. The setup starts again the next time you open Tray Buddy.",
             PrimaryButtonText = "Quit",
             CloseButtonText = "Continue setup",
             DefaultButton = ContentDialogButton.Close,

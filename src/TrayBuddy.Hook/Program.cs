@@ -91,7 +91,7 @@ internal static class Management
                     return 0;
                 case "--uninstall":
                     var removedBackup = HookInstaller.UninstallFromFile(settingsPath);
-                    Console.WriteLine(removedBackup is null ? $"Nothing to remove: {settingsPath} doesn't exist." : $"Removed ClaudeTray hooks from {settingsPath}\n  backup: {removedBackup}");
+                    Console.WriteLine(removedBackup is null ? $"Nothing to remove: {settingsPath} doesn't exist." : $"Removed Tray Buddy hooks from {settingsPath}\n  backup: {removedBackup}");
                     return 0;
                 default:
                     var json = File.Exists(settingsPath) ? File.ReadAllText(settingsPath) : null;

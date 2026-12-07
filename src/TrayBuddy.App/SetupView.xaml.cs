@@ -152,7 +152,7 @@ internal sealed partial class SetupView : UserControl
     private void UpdateDoneText()
     {
         var open = _shortcut.Hotkeys.ActiveText is { } keys ? $"Click its icon, or press {keys}, to see your sessions" : "Click its icon to see your sessions";
-        DoneText.Text = $"Claude Tray lives in the notification area, at the right end of the taskbar. {open}; right-click it for more.";
+        DoneText.Text = $"Tray Buddy lives in the notification area, at the right end of the taskbar. {open}; right-click it for more.";
     }
 
     private void OnShortcutChanged(object? sender, EventArgs e) => UpdateDoneText();

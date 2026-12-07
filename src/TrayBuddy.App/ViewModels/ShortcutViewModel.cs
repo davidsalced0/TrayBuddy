@@ -80,13 +80,13 @@ internal sealed partial class ShortcutViewModel : ObservableObject
         Keys = shortcut.KeyNames();
         ChangeName = $"Shortcut: {shortcut}. Change it";
         CheckText = Hotkeys.Status != ShortcutStatus.Active ? string.Empty
-            : Hotkeys.HasArrived ? "✓ Works: the last press reached Claude Tray"
+            : Hotkeys.HasArrived ? "✓ Works: the last press reached Tray Buddy"
             : "Press it once to check that it works. If nothing happens, another program takes it: pick other keys.";
 
         (WarningTitle, WarningMessage) = Hotkeys.Status switch
         {
-            ShortcutStatus.InUse => ("The shortcut isn't working", $"Another app uses {shortcut}. Pick a different one, or close that app: Claude Tray tries again every minute."),
-            ShortcutStatus.Invalid => ("The shortcut isn't set", $"The settings file holds \"{_settings.Current.Shortcut}\", which isn't a shortcut Claude Tray can use. Pick a new one."),
+            ShortcutStatus.InUse => ("The shortcut isn't working", $"Another app uses {shortcut}. Pick a different one, or close that app: Tray Buddy tries again every minute."),
+            ShortcutStatus.Invalid => ("The shortcut isn't set", $"The settings file holds \"{_settings.Current.Shortcut}\", which isn't a shortcut Tray Buddy can use. Pick a new one."),
             _ => (string.Empty, string.Empty),
         };
         HasWarning = WarningTitle.Length > 0;

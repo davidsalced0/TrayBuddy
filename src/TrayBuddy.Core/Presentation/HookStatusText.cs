@@ -19,7 +19,7 @@ public sealed record HookStatusText(HookHealth Health, string Title, string Mess
     public static HookStatusText For(HookInstallState state, bool executableMissing) =>
         executableMissing
             ? new(HookHealth.Error, "Hook program missing",
-                "TrayBuddy.Hook.exe wasn't found beside the app or where it is installed. Reinstall Claude Tray to get it back.", null)
+                "TrayBuddy.Hook.exe wasn't found beside the app or where it is installed. Reinstall Tray Buddy to get it back.", null)
             : state switch
             {
                 HookInstallState.NotInstalled => new(HookHealth.Warning, "Claude Code isn't connected",
@@ -27,6 +27,6 @@ public sealed record HookStatusText(HookHealth Health, string Title, string Mess
                 HookInstallState.NeedsRepair => new(HookHealth.Warning, "The hook needs repair",
                     "Some hook entries are missing or point to another copy of the hook.", "Repair"),
                 _ => new(HookHealth.Connected, "Connected to Claude Code",
-                    "Every Claude Code session on this computer reports to Claude Tray.", null),
+                    "Every Claude Code session on this computer reports to Tray Buddy.", null),
             };
 }

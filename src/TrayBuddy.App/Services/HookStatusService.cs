@@ -14,10 +14,10 @@ internal sealed class HookStatusService
 {
     /// <summary>Claude Code reads its hooks when a session starts, so open sessions keep the old ones until restarted.</summary>
     public const string RestartInstalled =
-        "Restart the Claude Code sessions that are already open: they show up in Claude Tray only once they start again. New sessions report right away.";
+        "Restart the Claude Code sessions that are already open: they show up in Tray Buddy only once they start again. New sessions report right away.";
 
     public const string RestartRemoved =
-        "Claude Code sessions that are already open keep reporting to Claude Tray until you restart them.";
+        "Claude Code sessions that are already open keep reporting to Tray Buddy until you restart them.";
 
     /// <summary>The copy carried beside the app. A development build has none (tools/dev/deploy-hook.ps1 deploys it).</summary>
     public static string BundledPath { get; } = HookDeployment.BundledPath(AppContext.BaseDirectory);
@@ -87,7 +87,7 @@ internal sealed class HookStatusService
         HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath);
         if (!File.Exists(AppPaths.HookExecutablePath))
         {
-            return new HookActionResult(false, "Couldn't install the hook", "The hook program wasn't found. Reinstall Claude Tray, then try again.");
+            return new HookActionResult(false, "Couldn't install the hook", "The hook program wasn't found. Reinstall Tray Buddy, then try again.");
         }
 
         var backup = HookInstaller.InstallToFile(HookInstaller.UserSettingsPath, AppPaths.HookExecutablePath);

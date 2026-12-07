@@ -6,6 +6,8 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>TrayBuddy.App</RootNamespace>
     <AssemblyName>TrayBuddy</AssemblyName>
+    <!-- The file description: the name Windows shows in Task Manager, the taskbar's tray icon list and notifications. -->
+    <AssemblyTitle>Tray Buddy</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Made by tools/icon, see there to change it. -->
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
