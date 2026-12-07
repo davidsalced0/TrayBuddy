@@ -13,6 +13,12 @@ internal sealed class SettingsService : IDisposable
     private readonly DispatcherQueueTimer _reload;
     private readonly FileSystemWatcher? _watcher;
 
+    /// <summary>
+    /// A newer version wrote the file (the user went back to an older one): changes apply until the
+    /// app exits, but the file is left for the version that understands it (PLAN.md §10.4).
+    /// </summary>
+    private bool _fileIsNewer;
+
     public SettingsService(DispatcherQueue ui)
     {
         Current = SettingsStore.Load(AppPaths.SettingsPath);
@@ -53,7 +59,11 @@ internal sealed class SettingsService : IDisposable
     /// </summary>
     public void Modify(Func<AppSettings, AppSettings> change)
     {
-        Reload();
+        if (!_fileIsNewer)
+        {
+            Reload(); // a newer file never holds our unsaved changes: reading it would undo them
+        }
+
         var settings = change(Current);
         if (settings == Current)
         {
@@ -104,7 +114,13 @@ internal sealed class SettingsService : IDisposable
     {
         try
         {
-            SettingsStore.Save(AppPaths.SettingsPath, Current);
+            var saved = SettingsStore.Save(AppPaths.SettingsPath, Current);
+            if (!saved && !_fileIsNewer)
+            {
+                AppLog.Info("The settings file is from a newer version of Tray Buddy: changes are not saved");
+            }
+
+            _fileIsNewer = !saved;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

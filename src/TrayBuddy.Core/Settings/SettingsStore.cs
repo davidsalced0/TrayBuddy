@@ -49,12 +49,22 @@ public static class SettingsStore
 
     public static string Serialize(AppSettings settings) => Serialize(settings, SettingsSchema.Default);
 
-    internal static string Serialize(AppSettings settings, SettingsSchema schema)
+    /// <param name="keep">The file being replaced, already migrated: its keys this version doesn't know are kept.</param>
+    internal static string Serialize(AppSettings settings, SettingsSchema schema, JsonObject? keep = null)
     {
         var json = new JsonObject(NodeOptions) { [SettingsSchema.VersionKey] = schema.Current };
         foreach (var (key, value) in JsonSerializer.SerializeToNode(settings, AppSettingsJsonContext.Default.AppSettings)!.AsObject())
         {
             json[key] = value?.DeepClone();
+        }
+
+        // Written by a newer version, or by hand: not ours to drop.
+        foreach (var (key, value) in keep ?? [])
+        {
+            if (!json.ContainsKey(key))
+            {
+                json[key] = value?.DeepClone();
+            }
         }
 
         return Write(json);
@@ -145,11 +155,41 @@ public static class SettingsStore
     public static string BackupPath(string path, int version) =>
         Path.Combine(Path.GetDirectoryName(path)!, $"{Path.GetFileNameWithoutExtension(path)}.v{version}.bak{Path.GetExtension(path)}");
 
-    /// <summary>Writes through a temp file so a crash never leaves half a settings file.</summary>
-    public static void Save(string path, AppSettings settings) => Save(path, settings, SettingsSchema.Default);
+    /// <summary>
+    /// Writes through a temp file so a crash never leaves half a settings file. Keys this version
+    /// doesn't know (from a newer version, or added by hand) are kept. A file from a newer schema is
+    /// never written over, because this version can't know what its format means: then nothing is
+    /// written and the result is false.
+    /// </summary>
+    /// <exception cref="IOException">The file can't be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be read or written.</exception>
+    public static bool Save(string path, AppSettings settings) => Save(path, settings, SettingsSchema.Default);
 
-    internal static void Save(string path, AppSettings settings, SettingsSchema schema) =>
-        WriteAtomically(path, Serialize(settings, schema));
+    internal static bool Save(string path, AppSettings settings, SettingsSchema schema)
+    {
+        JsonObject? existing;
+        try
+        {
+            existing = File.Exists(path) ? ParseObject(File.ReadAllText(path)) : null;
+        }
+        catch (JsonException)
+        {
+            existing = null; // a broken file is replaced
+        }
+
+        if (existing is not null)
+        {
+            if (SettingsSchema.VersionOf(existing) > schema.Current)
+            {
+                return false;
+            }
+
+            schema.Migrate(existing);
+        }
+
+        WriteAtomically(path, Serialize(settings, schema, existing));
+        return true;
+    }
 
     /// <summary>The JSON object in <paramref name="json"/>; null when it's empty or not an object.</summary>
     /// <exception cref="JsonException">The JSON is broken.</exception>

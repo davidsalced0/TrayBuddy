@@ -132,6 +132,57 @@ public sealed class SettingsSchemaTests : IDisposable
     }
 
     [Fact]
+    public void Saving_keeps_keys_this_version_does_not_know()
+    {
+        var path = Write("""{ "schemaVersion": 2, "fromANewerVersion": { "a": [1, 2] }, "ShowMemory": true, "notifyDone": true }""");
+
+        Assert.True(SettingsStore.Save(path, new AppSettings { ShowMemory = false }, RenameInVersion2));
+
+        var saved = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.Equal("""{"a":[1,2]}""", saved["fromANewerVersion"]!.ToJsonString());
+        Assert.False((bool)saved["showMemory"]!);
+        Assert.False(saved.ContainsKey("ShowMemory"));
+        Assert.Equal(2, SettingsSchema.VersionOf(saved));
+        Assert.False(SettingsStore.Load(path, RenameInVersion2).ShowMemory);
+    }
+
+    [Fact]
+    public void Saving_over_an_older_file_migrates_it_first()
+    {
+        var path = Write("""{ "notifyWhenDone": false, "extra": 1 }""");
+
+        Assert.True(SettingsStore.Save(path, new AppSettings { NotifyDone = true }, RenameInVersion2));
+
+        var saved = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.False(saved.ContainsKey("notifyWhenDone"));
+        Assert.True((bool)saved["notifyDone"]!);
+        Assert.Equal(1, (int)saved["extra"]!);
+    }
+
+    [Fact]
+    public void A_file_from_a_newer_schema_is_read_but_never_written()
+    {
+        const string newer = """{ "schemaVersion": 3, "showMemory": false, "somethingNew": true }""";
+        var path = Write(newer);
+
+        Assert.False(SettingsStore.Load(path, RenameInVersion2).ShowMemory);
+        Assert.False(SettingsStore.Save(path, new AppSettings(), RenameInVersion2));
+
+        Assert.Equal(newer, File.ReadAllText(path));
+        Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void A_broken_file_is_replaced_when_saving()
+    {
+        var path = Write("{ \"showMemory\": fal");
+
+        Assert.True(SettingsStore.Save(path, new AppSettings { ShowMemory = false }));
+
+        Assert.False(SettingsStore.Load(path).ShowMemory);
+    }
+
+    [Fact]
     public void A_file_written_by_version_1_reads_as_written()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "settings", "settings.v1.json");
