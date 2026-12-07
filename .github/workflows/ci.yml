@@ -1,0 +1,41 @@
+# Builds and tests every pull request, then packs it the way a release is packed and keeps the
+# portable zip as an artifact for trying the change (PLAN.md §10.7).
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # MinVer reads the version from the tags, so it needs the whole history (PLAN.md §10.3).
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Pack
+        shell: pwsh
+        run: ./tools/dev/pack.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          # Uploaded as it is rather than zipped again; the artifact takes the file's name.
+          archive: false
+          path: artifacts/releases/TrayBuddy-win-Portable.zip
+          retention-days: 14
