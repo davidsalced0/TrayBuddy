@@ -81,6 +81,18 @@ internal sealed class HookStatusService
         }
     }
 
+    /// <summary>
+    /// After a version change left our entries out of date (<see cref="HookUpgrade.ShouldRepair"/>):
+    /// repairs them without a message, because the update caused it, not the user.
+    /// </summary>
+    public async Task RepairAfterVersionChangeAsync()
+    {
+        var result = await InstallAsync();
+        AppLog.Info(result.Succeeded
+            ? "Re-registered the hook after a version change"
+            : $"Cannot re-register the hook after a version change: {result.Message}");
+    }
+
     /// <summary>Install or repair: copies the hook to its fixed place, then registers it for every event.</summary>
     public Task<HookActionResult> InstallAsync() => RunAsync(() =>
     {
