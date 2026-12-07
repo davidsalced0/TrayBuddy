@@ -457,10 +457,14 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 - `VelopackApp.Build()…Run()` must run first, so the app gets its own `Main` (`DISABLE_XAML_GENERATED_MAIN`). The single-instance mutex stays.
 - **Uninstall cleans up after us:** deleting the root takes the hook, journals and logs; the uninstall hook removes our entries in `~/.claude/settings.json` (otherwise every Claude Code event runs a missing exe) and the Run value. Settings stay in `%APPDATA%`, so a reinstall finds them.
 
-### 10.3 Versioning
-- SemVer, **git tags as the only source** (`v0.1.0`): MinVer (or CI passing `-p:Version=` from the tag) through `Directory.Build.props`, so App, Core and Hook share one number. `app.manifest` stops hard-coding it.
-- `0.x` until the first public release.
-- **release-please** reads the Conventional Commits, opens a release PR with the bump and `CHANGELOG.md`, and tags on merge. The changelog is also the in-app release notes.
+### 10.3 Versioning (built 2026-12-07)
+- SemVer, **git tags as the only source** (`v0.1.0`): MinVer 8 in `Directory.Build.props` (`MinVerTagPrefix` `v`, `MinVerMinimumMajorMinor` 0.1), so App, Core and Hook share one number. A build on a tag is that version; any other commit is `0.1.0-alpha.0.<height>` until the first tag, then `<next patch>-alpha.0.<height>`. About shows it without the `+commit` part; the exe's file version is `X.Y.Z.0`.
+- MinVer needs the git history at build time: CI checks out with `fetch-depth: 0`.
+- `app.manifest` keeps `assemblyIdentity version="1.0.0.0"`: that is the side-by-side identity Windows uses for the manifest, not the app's version, and nothing shows it. The version people see comes from the file version resource.
+- `0.x` until the first public release; `feat` raises the minor, `fix` the patch, a breaking change the minor while below 1.0 (`bump-minor-pre-major`).
+- **release-please** (`.github/workflows/release-please.yml`, `release-please-config.json`, `.release-please-manifest.json`) runs on pushes to `main`: it reads the Conventional Commits, keeps a release PR open with the bump and `CHANGELOG.md`, and on merge tags `vX.Y.Z` and makes the GitHub release. The first release is 0.1.0. The `simple` release type also writes a `version.txt`; it is release-please's own record, and builds don't read it. The changelog is also the in-app release notes.
+- The repository must allow GitHub Actions to create pull requests (Settings → Actions → General).
+- **For step 5:** a tag or release made with the workflow's `GITHUB_TOKEN` does not start other workflows, so the release build runs as a job in the same workflow when release-please reports `release_created`, not on a tag push.
 
 ### 10.4 Settings and state across versions
 - **Two files:** `settings.json` stays the user's preferences (hand-editable). A new app-owned `state.json` holds `lastRunVersion`, `firstInstalledVersion`, the last update check, a skipped version, and probably `setupCompleted`.
@@ -479,7 +483,7 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 
 ### 10.7 Release pipeline (GitHub Actions)
 - **Every PR:** build and test, a zip as a CI artifact.
-- **A tag:** test; publish the app and the AOT hook into `hook\` (`windows-latest` has the C++ tools AOT needs); sign; `vpk pack`; `vpk upload github` (a release with `Setup.exe`, full and delta packages, notes).
+- **A release** (a job after release-please reports `release_created`, §10.3): test; publish the app and the AOT hook into `hook\` (`windows-latest` has the C++ tools AOT needs); sign; `vpk pack`; `vpk upload github` (a release with `Setup.exe`, full and delta packages, notes).
 - **Signing:** unsigned, SmartScreen warns on `Setup.exe` and the app. Azure Trusted Signing (cheap, monthly) or SignPath's free plan for open source.
 
 ### 10.8 Size
