@@ -14,7 +14,7 @@ internal sealed unsafe partial class HotkeyWindow : IDisposable
     private const uint WM_HOTKEY = 0x0312;
     private const uint MOD_NOREPEAT = 0x4000;
     private static readonly nint HWND_MESSAGE = -3;
-    private const string ClassName = "ClaudeTray.Hotkeys";
+    private const string ClassName = "TrayBuddy.Hotkeys";
 
     // One window per process; the window procedure finds it here.
     private static HotkeyWindow? _instance;

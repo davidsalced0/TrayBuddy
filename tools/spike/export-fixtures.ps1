@@ -16,7 +16,7 @@
 param(
     [Parameter(Mandatory)] [string]$Session,
     [Parameter(Mandatory)] [string]$Name,
-    [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'ClaudeTray\spike\hooks.events.jsonl'),
+    [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'TrayBuddy\spike\hooks.events.jsonl'),
     [string]$OutDir = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'tests\fixtures\hooks')
 )
 

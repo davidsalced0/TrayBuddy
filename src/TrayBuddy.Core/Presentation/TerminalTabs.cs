@@ -38,5 +38,5 @@ public static class TerminalTabs
     }
 
     /// <summary>A title no other tab has, set for a moment to find the session's tab when titles collide.</summary>
-    public static string MarkerTitle(Guid id) => $"ClaudeTray {id:N}";
+    public static string MarkerTitle(Guid id) => $"TrayBuddy {id:N}";
 }

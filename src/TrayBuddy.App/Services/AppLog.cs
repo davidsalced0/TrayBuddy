@@ -3,7 +3,7 @@ using TrayBuddy.Core.Ipc;
 
 namespace TrayBuddy.App.Services;
 
-/// <summary>Minimal file log at %LOCALAPPDATA%\ClaudeTray\app.log (a tray app has no console).</summary>
+/// <summary>Minimal file log at %LOCALAPPDATA%\TrayBuddy\app.log (a tray app has no console).</summary>
 internal static class AppLog
 {
     private const long MaxBytes = 256 * 1024;

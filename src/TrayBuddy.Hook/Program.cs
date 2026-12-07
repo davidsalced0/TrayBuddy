@@ -9,7 +9,7 @@ using TrayBuddy.Hook;
 // Rules for a hook that must never get in Claude Code's way:
 //   * Write NOTHING to stdout or stderr. For SessionStart and UserPromptSubmit, stdout is
 //     added to Claude's context.
-//   * Always exit 0, quickly, whatever happens. Failures go to %LOCALAPPDATA%\ClaudeTray\hook-errors.log.
+//   * Always exit 0, quickly, whatever happens. Failures go to %LOCALAPPDATA%\TrayBuddy\hook-errors.log.
 //
 // --dry-run prints the envelope to stdout instead of delivering it (for testing only).
 //

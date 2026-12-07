@@ -25,8 +25,8 @@ internal sealed class SettingsService : IDisposable
 
         try
         {
-            Directory.CreateDirectory(AppPaths.DataDirectory);
-            _watcher = new FileSystemWatcher(AppPaths.DataDirectory, Path.GetFileName(AppPaths.SettingsPath))
+            Directory.CreateDirectory(AppPaths.SettingsDirectory);
+            _watcher = new FileSystemWatcher(AppPaths.SettingsDirectory, Path.GetFileName(AppPaths.SettingsPath))
             {
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
             };

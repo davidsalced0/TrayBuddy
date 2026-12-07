@@ -14,8 +14,8 @@ namespace TrayBuddy.App;
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "The framework owns the App lifetime; ExitApp disposes these.")]
 public partial class App : Application
 {
-    private const string SingleInstanceMutexName = @"Local\ClaudeTrayStatus.App";
-    private const string ShowEventName = @"Local\ClaudeTrayStatus.Show";
+    private const string SingleInstanceMutexName = @"Local\TrayBuddy.App";
+    private const string ShowEventName = @"Local\TrayBuddy.Show";
 
     private Mutex? _singleInstance;
     private EventWaitHandle? _showSignal;

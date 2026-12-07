@@ -17,7 +17,7 @@ public static class StartupEntry
     public const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
     /// <summary>The name of our value in both keys.</summary>
-    public const string ValueName = "ClaudeTray";
+    public const string ValueName = "TrayBuddy";
 
     /// <summary>The command written to the Run key: the executable's full path, quoted.</summary>
     public static string CommandFor(string exePath) => $"\"{Path.GetFullPath(exePath)}\"";

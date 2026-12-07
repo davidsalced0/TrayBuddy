@@ -43,7 +43,7 @@ internal static class Delivery
         var path = AppPaths.JournalPath(sessionId);
 
         // Hooks for parallel tool calls run at the same time; serialize per session.
-        using var mutex = new Mutex(false, @"Local\ClaudeTray-journal-" + Path.GetFileNameWithoutExtension(path));
+        using var mutex = new Mutex(false, @"Local\TrayBuddy-journal-" + Path.GetFileNameWithoutExtension(path));
         var owned = false;
         try
         {
