@@ -419,7 +419,7 @@ Example of the result:
 - Native AOT works through VS Build Tools 2026 (MSVC 14.51), but `vswhere.exe` must be on PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`).
 - Claude Code 2.1.335 (has hooks).
 
-## 10. Packaging, versioning and updates (agreed 2026-12-07, not started)
+## 10. Packaging, versioning and updates (agreed 2026-12-07, steps 1–4 built)
 
 Goal: someone else installs the app, and later versions (features, fixes) reach them on their own, without losing their settings or leaving Claude Code pointing at a missing hook.
 
@@ -482,13 +482,15 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 - **Hook ↔ app protocol:** the envelope starts with `"v": 1` (`HookEnvelope.Version`), also in the session journals. It is raised only when a change would make an older app misread a line (a field renamed, or its meaning changed); a new optional field doesn't raise it, because the parser ignores fields it doesn't know and treats missing ones as absent. A line without `v` is version 1 (every journal from before the field, kept as the Phase 0 fixtures and tested as such); a line from a newer version is skipped. During an update an old hook can talk to a new app and the other way round only for a moment, because the app replaces the deployed hook at startup.
 
 ### 10.6 Updates in the app
-- **Built in step 4, without UI:** an installed copy checks at startup and every 6 hours, downloads in the background, and applies on exit (`WaitExitThenApplyUpdates`, silent, no restart); a version downloaded and not applied is applied by `VelopackApp` at the next start. Development builds and copied folders don't check (`CanUpdate`). The source is the repository's GitHub releases (`GithubSource`, unauthenticated, 60 requests an hour per IP). **The repository is private, so the check gets 404 until it is public** (or the releases move elsewhere): to decide before the first release.
+- **Built in step 4, without UI:** an installed copy checks at startup and every 6 hours, downloads in the background, and applies on exit (`WaitExitThenApplyUpdates`, silent, no restart); a version downloaded and not applied is applied by `VelopackApp` at the next start. Development builds and copied folders don't check (`CanUpdate`). The source is the repository's GitHub releases (`GithubSource`, unauthenticated, 60 requests an hour per IP). The repository is public since 2026-12-08, so the check reaches the releases without a token (checked: the releases API answers 200).
 - Check at startup and every few hours; download in the background; **apply on exit** (`WaitExitThenApplyUpdates`), so a running tray app is never interrupted. "Update available — restart to update" in the tray menu and on About.
 - Settings: `checkForUpdates`, `updateChannel` (stable / beta, Velopack channels) so fixes can go to testers first.
 
-### 10.7 Release pipeline (GitHub Actions)
-- **Every PR:** build and test, a zip as a CI artifact.
-- **A release** (a job after release-please reports `release_created`, §10.3): test; publish the app and the AOT hook into `hook\` (`windows-latest` has the C++ tools AOT needs); sign; `vpk pack`; `vpk upload github` (a release with `Setup.exe`, full and delta packages, notes).
+### 10.7 Release pipeline (GitHub Actions; stable built 2026-12-08, not yet run)
+- **Every PR** (`.github/workflows/ci.yml`, `windows-latest`): `dotnet test -c Release`, then `tools/dev/pack.ps1` as a release would, so packing is tried on every change; the portable zip is kept as an artifact for 14 days.
+- **A release** (the `release` job in `release-please.yml`, after release-please reports `release_created`, §10.3): check out the new tag with the whole history; test; `vpk download github` fetches the latest release's full package so the pack makes a delta from it (with no release yet it says so and carries on); `pack.ps1`; check that the build is the tag's version; upload what the pack made (the files `assets.win.json` lists: `Setup.exe`, the portable zip, the full and delta packages) and `releases.win.json` to the release release-please made. Not yet: signing.
+- **`gh release upload` rather than `vpk upload github`:** release-please has already made and published the release, and `gh` adds files to it plainly; uploading the same files and feed is all `vpk upload` would do. The release notes stay release-please's changelog.
+- **The beta channel waits for its own PR:** Velopack's package names carry no channel (`TrayBuddy-0.4.0-full.nupkg`), so one GitHub release can't hold the stable and beta packs of a version; how a stable release also reaches beta users (§10.10) is still to decide.
 - **Signing:** unsigned, SmartScreen warns on `Setup.exe` and the app. Azure Trusted Signing (cheap, monthly) or SignPath's free plan for open source.
 
 ### 10.8 Size
@@ -499,7 +501,7 @@ Reference only the Windows App SDK parts the app uses (WinUI, notifications, app
 2. Settings `schemaVersion`, migrations, unknown keys kept; `state.json` with `lastRunVersion`.
 3. The envelope's `v` field; silent re-registration on a version change.
 4. Velopack: check and pin the version, `IUpdateService`, own `Main`, packId, uninstall cleanup.
-5. The release workflow (stable and beta channels, §10.10), then signing.
+5. The release workflow: stable (built, §10.7), then the beta channel (§10.10), then signing.
 6. Update UI and the "Get beta versions" switch.
 7. Size, then winget.
 
