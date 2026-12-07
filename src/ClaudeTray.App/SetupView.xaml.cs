@@ -11,8 +11,8 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace ClaudeTray.App;
 
 /// <summary>
-/// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, start with
-/// Windows, keyboard shortcut, tray icon, notifications, all set. Every choice saves at once, as in the settings.
+/// The first-run setup (PLAN.md §4.6), one step at a time: welcome, connect Claude Code, tray icon, all set
+/// (with Start with Windows, the shortcut and notifications). Every choice saves at once, as in the settings.
 /// </summary>
 internal sealed partial class SetupView : UserControl
 {
@@ -36,7 +36,7 @@ internal sealed partial class SetupView : UserControl
         _firstRun = firstRun;
         InitializeComponent();
 
-        _steps = [WelcomeStep, HookStep, StartupStep, ShortcutStep, IconStep, NotificationsStep, DoneStep];
+        _steps = [WelcomeStep, HookStep, IconStep, DoneStep];
         Pips.NumberOfPages = _steps.Length;
 
         var picture = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png");
@@ -48,6 +48,8 @@ internal sealed partial class SetupView : UserControl
         _preview = new TrayPreview(settings);
         IconPreview.Content = _preview;
         _hook.PropertyChanged += OnHookChanged;
+        _shortcut.Hotkeys.Changed += OnShortcutChanged;
+        UpdateDoneText();
 
         ShowStep(0, forward: null);
     }
@@ -87,6 +89,7 @@ internal sealed partial class SetupView : UserControl
     public void Detach()
     {
         _hook.PropertyChanged -= OnHookChanged;
+        _shortcut.Hotkeys.Changed -= OnShortcutChanged;
         _preview.Playing = false;
     }
 
@@ -100,9 +103,10 @@ internal sealed partial class SetupView : UserControl
             _steps[i].Visibility = i == step ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        if (_steps[step] == StartupStep && _firstRun && !_startupOffered)
+        if (_steps[step] == DoneStep && _firstRun && !_startupOffered)
         {
-            // On by default: turned on as the step shows, so the switch says what will happen.
+            // On by default: turned on as the last step shows, so the switch says what will happen.
+            // Not sooner: someone who quits the setup halfway never saw the switch.
             _startupOffered = true;
             if (!Settings.StartWithWindows)
             {
@@ -110,16 +114,11 @@ internal sealed partial class SetupView : UserControl
             }
         }
 
-        if (_steps[step] == NotificationsStep)
+        if (_steps[step] == DoneStep)
         {
             UpdateNotificationState();
         }
 
-        if (_steps[step] == DoneStep)
-        {
-            var open = _shortcut.Hotkeys.ActiveText is { } keys ? $"Click its icon, or press {keys}, to see your sessions" : "Click its icon to see your sessions";
-            DoneText.Text = $"Claude Tray lives in the notification area, at the right end of the taskbar. {open}; right-click it for more.";
-        }
 
         Pips.SelectedPageIndex = step;
         AutomationProperties.SetName(Pips, $"Step {step + 1} of {_steps.Length}");
@@ -146,6 +145,15 @@ internal sealed partial class SetupView : UserControl
         };
         SkipNote.Visibility = _hook.IsConnected ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    /// <summary>The last step names the shortcut while it works; it can be changed on that same step.</summary>
+    private void UpdateDoneText()
+    {
+        var open = _shortcut.Hotkeys.ActiveText is { } keys ? $"Click its icon, or press {keys}, to see your sessions" : "Click its icon to see your sessions";
+        DoneText.Text = $"Claude Tray lives in the notification area, at the right end of the taskbar. {open}; right-click it for more.";
+    }
+
+    private void OnShortcutChanged(object? sender, EventArgs e) => UpdateDoneText();
 
     private void UpdatePreview() => _preview.Playing = _onScreen && _steps[_step] == IconStep;
 
