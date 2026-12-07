@@ -62,6 +62,7 @@ public partial class App : Application
         }
 
         AppLog.Info("Starting");
+        RecordVersion();
         var ui = DispatcherQueue.GetForCurrentThread();
 
         _hub = new SessionHub(ui);
@@ -111,6 +112,27 @@ public partial class App : Application
         if (ToastService.LaunchSessionId() is { } launchedFor)
         {
             _ = actions.ActivateFromNotificationAsync(launchedFor);
+        }
+    }
+
+    /// <summary>Records the running version in <c>state.json</c> and logs a change of version (PLAN.md §10.4).</summary>
+    private static void RecordVersion()
+    {
+        try
+        {
+            var change = AppStateStore.RecordRun(AppPaths.StatePath, AppVersion.Current);
+            if (change.IsFirstRun)
+            {
+                AppLog.Info($"First run of version {change.Current}");
+            }
+            else if (change.IsChanged)
+            {
+                AppLog.Info($"Version changed from {change.Previous} to {change.Current}");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Error("Cannot record the running version", ex);
         }
     }
 
