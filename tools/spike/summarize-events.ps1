@@ -9,7 +9,7 @@
     ./tools/spike/summarize-events.ps1 -Fields           # also list each event type's payload fields
 #>
 param(
-    [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'ClaudeTray\spike\hooks.events.jsonl'),
+    [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'TrayBuddy\spike\hooks.events.jsonl'),
     [string]$Session,
     [int]$Last = 0,
     [switch]$Fields

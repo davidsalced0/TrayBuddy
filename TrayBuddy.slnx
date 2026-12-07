@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TrayBuddy.App/TrayBuddy.App.csproj">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/TrayBuddy.Core/TrayBuddy.Core.csproj" />
+    <Project Path="src/TrayBuddy.Hook/TrayBuddy.Hook.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/icon/TrayBuddy.IconGen/TrayBuddy.IconGen.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrayBuddy.Core.Tests/TrayBuddy.Core.Tests.csproj" />
+  </Folder>
+</Solution>

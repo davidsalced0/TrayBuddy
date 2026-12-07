@@ -17,7 +17,7 @@
     bloat the log. The log stays outside the repo; it can contain prompts.
 #>
 param(
-    [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'ClaudeTray\spike\hooks.events.jsonl'),
+    [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'TrayBuddy\spike\hooks.events.jsonl'),
     [int]$MaxStringLength = 500
 )
 
@@ -85,7 +85,7 @@ try {
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
 
     # Hooks can run in parallel (parallel tool calls); serialize appends.
-    $mutex = [System.Threading.Mutex]::new($false, 'Local\ClaudeTraySpikeLog')
+    $mutex = [System.Threading.Mutex]::new($false, 'Local\TrayBuddySpikeLog')
     $owned = $false
     try {
         try { $owned = $mutex.WaitOne(2000) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
@@ -98,7 +98,7 @@ try {
 }
 catch {
     try {
-        $err = Join-Path $env:LOCALAPPDATA 'ClaudeTray\spike\hooks.errors.log'
+        $err = Join-Path $env:LOCALAPPDATA 'TrayBuddy\spike\hooks.errors.log'
         Add-Content -Path $err -Value "$([DateTimeOffset]::Now.ToString('o')) $($_.Exception.Message)"
     } catch { }
 }
