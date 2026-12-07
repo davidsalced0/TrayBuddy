@@ -20,7 +20,7 @@ Goal: record the **real** sequence of hook events for every situation the tray a
 ./tools/spike/install-spike-hooks.ps1 -Uninstall
 ```
 
-The raw log is `%LOCALAPPDATA%\ClaudeTray\spike\hooks.events.jsonl`. It contains your prompts and truncated tool output, so it stays out of the repo. Hook errors (if any) go to `hooks.errors.log` in the same folder.
+The raw log is `%LOCALAPPDATA%\TrayBuddy\spike\hooks.events.jsonl`. It contains your prompts and truncated tool output, so it stays out of the repo. Hook errors (if any) go to `hooks.errors.log` in the same folder.
 
 Each hook adds about 1 s of PowerShell startup time to the session it logs. That's expected for the spike; the real hook will be a ~20 ms native exe.
 
