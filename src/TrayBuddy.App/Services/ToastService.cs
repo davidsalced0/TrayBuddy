@@ -16,6 +16,7 @@ namespace TrayBuddy.App.Services;
 /// </summary>
 internal sealed class ToastService : IDisposable
 {
+    private const string AppName = "Tray Buddy";
     private const string Group = "sessions";
     private const string SessionArgument = "session";
 
@@ -46,7 +47,18 @@ internal sealed class ToastService : IDisposable
             var manager = AppNotificationManager.Default;
             // Subscribe before Register, or a click that launched the app can be lost.
             manager.NotificationInvoked += OnInvoked;
-            manager.Register();
+
+            // Without a name Windows shows the exe's ("TrayBuddy") in notifications and their settings.
+            var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png");
+            if (File.Exists(icon))
+            {
+                manager.Register(AppName, new Uri(icon));
+            }
+            else
+            {
+                manager.Register();
+            }
+
             _manager = manager;
         }
         catch (Exception ex)
