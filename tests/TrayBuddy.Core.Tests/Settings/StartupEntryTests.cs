@@ -4,7 +4,7 @@ namespace TrayBuddy.Core.Tests.Settings;
 
 public sealed class StartupEntryTests
 {
-    private const string Exe = @"C:\Users\me\AppData\Local\Programs\ClaudeTray\ClaudeTray.exe";
+    private const string Exe = @"C:\Users\me\AppData\Local\TrayBuddy\TrayBuddy.exe";
 
     [Fact]
     public void The_command_is_the_quoted_full_path() =>
@@ -16,7 +16,7 @@ public sealed class StartupEntryTests
     [InlineData("  \"" + Exe + "\"  ")]
     [InlineData(Exe)]
     [InlineData(Exe + " --minimized")]
-    [InlineData(@"c:\users\ME\appdata\local\programs\claudetray\CLAUDETRAY.EXE")]
+    [InlineData(@"c:\users\ME\appdata\local\traybuddy\TRAYBUDDY.EXE")]
     public void A_run_value_that_starts_this_executable_counts(string value) =>
         Assert.True(StartupEntry.StartsExecutable(value, Exe));
 
@@ -26,15 +26,15 @@ public sealed class StartupEntryTests
     [InlineData("   ")]
     [InlineData("\"")]
     [InlineData("\"\"")]
-    [InlineData(@"""C:\old build\ClaudeTray.exe""")]
-    [InlineData(@"C:\Users\me\AppData\Local\Programs\ClaudeTray\ClaudeTray.exe.bak")]
-    [InlineData(@"""C:\Windows\notepad.exe"" ""C:\Users\me\AppData\Local\Programs\ClaudeTray\ClaudeTray.exe""")]
+    [InlineData(@"""C:\old build\TrayBuddy.exe""")]
+    [InlineData(@"C:\Users\me\AppData\Local\TrayBuddy\TrayBuddy.exe.bak")]
+    [InlineData(@"""C:\Windows\notepad.exe"" ""C:\Users\me\AppData\Local\TrayBuddy\TrayBuddy.exe""")]
     public void A_run_value_that_starts_something_else_does_not(string? value) =>
         Assert.False(StartupEntry.StartsExecutable(value, Exe));
 
     [Fact]
     public void An_unquoted_path_with_spaces_is_read_up_to_the_exe() =>
-        Assert.True(StartupEntry.StartsExecutable(@"C:\My Apps\ClaudeTray.exe --x", @"C:\My Apps\ClaudeTray.exe"));
+        Assert.True(StartupEntry.StartsExecutable(@"C:\My Apps\TrayBuddy.exe --x", @"C:\My Apps\TrayBuddy.exe"));
 
     [Theory]
     [InlineData(null, true)]

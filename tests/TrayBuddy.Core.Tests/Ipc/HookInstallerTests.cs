@@ -7,7 +7,7 @@ namespace TrayBuddy.Core.Tests.Ipc;
 
 public class HookInstallerTests
 {
-    private const string Exe = @"C:\Users\u\AppData\Local\Programs\ClaudeTray\hook\TrayBuddy.Hook.exe";
+    private const string Exe = @"C:\Users\u\AppData\Local\TrayBuddy\hook\TrayBuddy.Hook.exe";
 
     private const string ExistingSettings = """
         {
@@ -28,7 +28,7 @@ public class HookInstallerTests
         Assert.Equal(HookEventNames.Subscribed.Order(), hooks.Select(h => h.Key).Order());
         var pre = hooks["PreToolUse"]![0]!;
         Assert.Equal("*", (string?)pre["matcher"]);
-        Assert.Equal("\"C:/Users/u/AppData/Local/Programs/ClaudeTray/hook/TrayBuddy.Hook.exe\"", (string?)pre["hooks"]![0]!["command"]);
+        Assert.Equal("\"C:/Users/u/AppData/Local/TrayBuddy/hook/TrayBuddy.Hook.exe\"", (string?)pre["hooks"]![0]!["command"]);
         Assert.Null(hooks["Stop"]![0]!["matcher"]);
     }
 
@@ -102,7 +102,7 @@ public class HookInstallerTests
     [Fact]
     public void File_install_writes_a_backup_and_uninstall_restores()
     {
-        var dir = Directory.CreateTempSubdirectory("claudetray-test-");
+        var dir = Directory.CreateTempSubdirectory("traybuddy-test-");
         try
         {
             var path = Path.Combine(dir.FullName, "settings.json");
@@ -126,7 +126,7 @@ public class HookInstallerTests
     [Fact]
     public void File_install_creates_missing_settings()
     {
-        var dir = Directory.CreateTempSubdirectory("claudetray-test-");
+        var dir = Directory.CreateTempSubdirectory("traybuddy-test-");
         try
         {
             var path = Path.Combine(dir.FullName, ".claude", "settings.json");

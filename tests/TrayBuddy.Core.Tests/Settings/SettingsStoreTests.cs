@@ -4,7 +4,7 @@ namespace TrayBuddy.Core.Tests.Settings;
 
 public sealed class SettingsStoreTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ClaudeTrayTests-" + Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "TrayBuddyTests-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {

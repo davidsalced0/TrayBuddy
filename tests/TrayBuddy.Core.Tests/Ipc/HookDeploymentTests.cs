@@ -4,7 +4,7 @@ namespace TrayBuddy.Core.Tests.Ipc;
 
 public sealed class HookDeploymentTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ClaudeTrayTests-" + Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "TrayBuddyTests-" + Guid.NewGuid().ToString("N"));
 
     public HookDeploymentTests() => Directory.CreateDirectory(_dir);
 
@@ -20,7 +20,7 @@ public sealed class HookDeploymentTests : IDisposable
 
     [Fact]
     public void The_bundled_copy_is_in_a_hook_folder_beside_the_app() =>
-        Assert.Equal(Path.Combine(@"C:\Apps\ClaudeTray", "hook", "TrayBuddy.Hook.exe"), HookDeployment.BundledPath(@"C:\Apps\ClaudeTray"));
+        Assert.Equal(Path.Combine(@"C:\Apps\TrayBuddy", "hook", "TrayBuddy.Hook.exe"), HookDeployment.BundledPath(@"C:\Apps\TrayBuddy"));
 
     [Fact]
     public void Without_a_bundled_copy_nothing_happens()
