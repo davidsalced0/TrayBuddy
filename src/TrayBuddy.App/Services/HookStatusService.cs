@@ -57,27 +57,44 @@ internal sealed class HookStatusService
     }
 
     /// <summary>
-    /// After the app was updated: if the hook is registered and the app carries another version of
-    /// it, the deployed copy is replaced, so Claude Code runs the hook that matches the app.
+    /// At startup: if the hook is registered, the deployed copy is made the one the app carries,
+    /// so Claude Code runs the hook that matches the app. That replaces an older copy after an
+    /// update, and puts back a missing one (installing again empties the install folder).
     /// </summary>
     public async Task UpdateDeployedCopyAsync()
     {
-        if (State == HookInstallState.NotInstalled || !File.Exists(AppPaths.HookExecutablePath))
+        if (State == HookInstallState.NotInstalled)
         {
             return;
         }
 
         try
         {
-            var result = await Task.Run(() => HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath));
-            if (result == HookDeployResult.Copied)
-            {
-                AppLog.Info($"Updated the hook at {AppPaths.HookExecutablePath}");
-            }
+            await Task.Run(DeployIfRegistered);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Error("Cannot update the deployed hook", ex);
+        }
+    }
+
+    /// <summary>
+    /// Copies the carried hook to its fixed place when Claude Code's settings have our entries.
+    /// Also run by the installer right after installing, before the app first starts.
+    /// </summary>
+    /// <exception cref="IOException">The settings can't be read, or the hook can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The settings can't be read, or the hook can't be written.</exception>
+    public static void DeployIfRegistered()
+    {
+        var json = File.Exists(HookInstaller.UserSettingsPath) ? File.ReadAllText(HookInstaller.UserSettingsPath) : null;
+        if (HookInstaller.Check(json, AppPaths.HookExecutablePath) == HookInstallState.NotInstalled)
+        {
+            return;
+        }
+
+        if (HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath) == HookDeployResult.Copied)
+        {
+            AppLog.Info($"Deployed the hook at {AppPaths.HookExecutablePath}");
         }
     }
 
