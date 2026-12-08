@@ -12,6 +12,19 @@ internal sealed partial class SettingsHomePage : UserControl
 
     public event EventHandler<SettingsPage>? PageRequested;
 
+    /// <summary>
+    /// The yellow dot on the About card, and its description saying so for screen readers: a
+    /// downloaded version waits to be installed (PLAN.md §10.6), as the settings button shows.
+    /// </summary>
+    public bool ShowUpdateDot
+    {
+        set
+        {
+            UpdateDot.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            AboutCard.Description = value ? "An update is ready to install" : "Version, updates and files";
+        }
+    }
+
     /// <summary>Puts the focus back on the card the user came from.</summary>
     public bool FocusLastOpened() => _lastOpened?.Focus(FocusState.Programmatic) ?? false;
 

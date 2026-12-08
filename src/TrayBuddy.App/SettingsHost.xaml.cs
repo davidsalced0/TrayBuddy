@@ -42,6 +42,8 @@ internal sealed partial class SettingsHost : UserControl
             FocusLater(); // the card that opened it is gone with the home
         };
         settings.Changed += (_, _) => _viewModel.Refresh();
+        _home.ShowUpdateDot = updates.ShowsReadyDot;
+        updates.Changed += (_, _) => _home.ShowUpdateDot = updates.ShowsReadyDot;
         Navigate(SettingsPage.Home, forward: null);
     }
 
