@@ -37,7 +37,7 @@ public static class UpdateText
             UpdateStatus.Downloading => new(readyVersion is null ? "Downloading the new version…" : $"Downloading version {readyVersion}…", $"{Math.Clamp(percent, 0, 100)} %"),
             UpdateStatus.Ready => new(
                 $"Version {readyVersion} is ready",
-                UpdatePolicy.InstallsOnExit(mode) ? "It installs when Tray Buddy exits." : "Restart Tray Buddy to install it."),
+                UpdatePolicy.InstallsOnExit(mode) ? "It installs when Tray Buddy exits." : "Select Restart to update when you're ready."),
             UpdateStatus.Failed => new("Couldn't check for updates", "Check your connection and try again."),
             _ when lastChecked is null => new(
                 mode == UpdateMode.Off ? "Updates are off" : "Not checked yet",
