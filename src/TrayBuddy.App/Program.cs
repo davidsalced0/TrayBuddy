@@ -1,4 +1,6 @@
 using TrayBuddy.App.Services;
+using TrayBuddy.Core.Ipc;
+using TrayBuddy.Core.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Velopack;
@@ -15,8 +17,10 @@ internal static class Program
     private static void Main()
     {
         // The installer starts the app with --veloapp-* arguments to run its hooks; those runs end here.
-        // It also applies an update that was downloaded but not yet applied, and restarts the app.
+        // In automatic mode it also applies an update that was downloaded but not yet applied, and
+        // restarts the app; in the other modes that update waits for the user (PLAN.md §10.6).
         VelopackApp.Build()
+            .SetAutoApplyOnStartup(UpdatePolicy.InstallsAtStartup(ReadUpdateMode()))
             // Installing (also again, over an install) empties the install folder, hook included: put it back
             // at once, so Claude Code's entries don't point at a missing program until the app starts.
             .OnAfterInstallFastCallback(_ => AfterInstall())
@@ -31,6 +35,10 @@ internal static class Program
             _ = new App();
         });
     }
+
+    /// <summary>The update mode, read without writing anything; a file that can't be read means the default.</summary>
+    private static UpdateMode ReadUpdateMode() =>
+        SettingsStore.TryLoad(AppPaths.SettingsPath, out var settings) ? settings.UpdateMode : new AppSettings().UpdateMode;
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031", Justification = "The install goes on; the app deploys the hook again at startup.")]
     private static void AfterInstall()
