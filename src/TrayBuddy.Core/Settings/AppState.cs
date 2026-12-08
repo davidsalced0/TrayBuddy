@@ -16,6 +16,9 @@ public sealed record AppState
     /// <summary>The first version that recorded a run for this user.</summary>
     public string? FirstInstalledVersion { get; set; }
 
+    /// <summary>When the app last finished looking for a new version, found or not (PLAN.md §10.6).</summary>
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+
     /// <summary>Keys from a newer version, written back unchanged.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; set; }
@@ -79,6 +82,12 @@ public static class AppStateStore
 
         return change;
     }
+
+    /// <summary>Records when the app last looked for a new version, keeping everything else in the file.</summary>
+    /// <exception cref="IOException">The file can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be written.</exception>
+    public static void RecordUpdateCheck(string path, DateTimeOffset when) =>
+        Save(path, Load(path) with { LastUpdateCheck = when });
 }
 
 /// <summary>The app's version.</summary>

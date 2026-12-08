@@ -17,9 +17,6 @@ public partial class App : Application
     private const string SingleInstanceMutexName = @"Local\TrayBuddy.App";
     private const string ShowEventName = @"Local\TrayBuddy.Show";
 
-    /// <summary>How often an installed copy looks for a new version (PLAN.md §10.6), besides at startup.</summary>
-    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(6);
-
     private Mutex? _singleInstance;
     private EventWaitHandle? _showSignal;
     private CancellationTokenSource? _stopListening;
@@ -35,9 +32,7 @@ public partial class App : Application
     private StartupService? _startup;
     private SetupWindow? _setup;
     private HotkeyService? _hotkeys;
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1859", Justification = "The interface keeps the installer replaceable (PLAN.md §10.2).")]
-    private IUpdateService? _updates;
-    private DispatcherQueueTimer? _updateTimer;
+    private UpdateController? _updates;
     private bool _exiting;
 
     public App()
@@ -84,7 +79,9 @@ public partial class App : Application
         actions.SetupRequested += (_, _) => ShowSetup(firstRun: false);
 
         _hotkeys = new HotkeyService(_settings);
-        _window = new SessionWindow(_hub, _hook, actions, _settings, startup, _hotkeys);
+        var updates = _updates = new UpdateController(CreateUpdateService(), _settings, ui);
+        updates.RestartRequested += (_, _) => ExitApp(restartForUpdate: true);
+        _window = new SessionWindow(_hub, _hook, actions, _settings, startup, _hotkeys, updates);
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
         _tray = new TrayIconService(_hub, _hook, _settings, startup, _hotkeys, actions, _window.Toggle);
@@ -110,16 +107,7 @@ public partial class App : Application
         };
         _hookTimer.Start();
 
-        _updates = new VelopackUpdateService();
-        if (_updates.CanUpdate)
-        {
-            _updateTimer = ui.CreateTimer();
-            _updateTimer.Interval = UpdateCheckInterval;
-            _updateTimer.Tick += (_, _) => _ = CheckForUpdatesAsync();
-            _updateTimer.Start();
-            _ = CheckForUpdatesAsync();
-        }
-
+        updates.Start();
         _hub.Start();
         _transcripts = new TranscriptWatcher(_hub, ui);
         _transcripts.Start();
@@ -241,43 +229,12 @@ public partial class App : Application
         });
     }
 
-    /// <summary>Downloads a new version in the background; it is applied when the app exits.</summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031", Justification = "Offline, GitHub down or a bad release: the app runs on, and tries again later.")]
-    private async Task CheckForUpdatesAsync()
-    {
-        try
-        {
-            var before = _updates!.ReadyVersion;
-            var ready = await _updates.CheckAndDownloadAsync();
-            if (ready is not null && ready != before)
-            {
-                AppLog.Info($"Version {ready} downloaded: it is applied when the app exits");
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Cannot check for updates", ex);
-        }
-    }
+    /// <summary>Velopack, behind the interface that keeps the installer replaceable (PLAN.md §10.2).</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1859", Justification = "The interface keeps the installer replaceable (PLAN.md §10.2).")]
+    private static IUpdateService CreateUpdateService() => new VelopackUpdateService();
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031", Justification = "Exiting goes on: the update is tried again next time.")]
-    private void ApplyUpdateOnExit()
-    {
-        try
-        {
-            if (_updates?.ReadyVersion is { } version)
-            {
-                AppLog.Info($"Applying version {version} once the app has exited");
-                _updates.ApplyOnExit();
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Cannot apply the update", ex);
-        }
-    }
-
-    private async void ExitApp()
+    /// <param name="restartForUpdate">The user chose to install the ready version: it is applied and the app started again.</param>
+    private async void ExitApp(bool restartForUpdate = false)
     {
         if (_exiting)
         {
@@ -288,7 +245,7 @@ public partial class App : Application
         AppLog.Info("Exiting");
         _stopListening?.Cancel();
         _hookTimer?.Stop();
-        _updateTimer?.Stop();
+        _updates?.Dispose();
         _transcripts?.Stop();
         _toasts?.Dispose();
         _focusWatcher?.Dispose();
@@ -302,7 +259,7 @@ public partial class App : Application
             await _hub.DisposeAsync();
         }
 
-        ApplyUpdateOnExit();
+        _updates?.ApplyOnExit(restartForUpdate);
         _showSignal?.Dispose();
         _stopListening?.Dispose();
         _singleInstance?.ReleaseMutex();
