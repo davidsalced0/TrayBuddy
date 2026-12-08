@@ -1,4 +1,18 @@
+<div align="center">
+
+<img src="src/TrayBuddy.App/Assets/AppIcon.png" alt="The Tray Buddy logo: a round blue buddy with two violet leaves on top" width="128" height="128">
+
 # Tray Buddy
+
+**Your Claude Code sessions, at a glance from the Windows tray.**
+
+[![Latest release](https://img.shields.io/github/v/release/davidsalced0/TrayBuddy?label=release&color=4D6DD1)](https://github.com/davidsalced0/TrayBuddy/releases/latest) [![Windows 11](https://img.shields.io/badge/Windows-11-89C3F4)](#install) [![Built with WinUI 3](https://img.shields.io/badge/WinUI-3-9479E0)](https://learn.microsoft.com/windows/apps/winui/winui3/)
+
+[Install](#install) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Building from source](#building-from-source)
+
+</div>
+
+<br>
 
 A Windows tray app that shows the live state of every [Claude Code](https://code.claude.com/docs/en/overview) session running in your terminals, and tells you when one needs you.
 
