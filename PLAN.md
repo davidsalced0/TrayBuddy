@@ -486,8 +486,36 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 
 ### 10.6 Updates in the app
 - **Built in step 4, without UI:** an installed copy checks at startup and every 6 hours, downloads in the background, and applies on exit (`WaitExitThenApplyUpdates`, silent, no restart); a version downloaded and not applied is applied by `VelopackApp` at the next start. Development builds and copied folders don't check (`CanUpdate`). The source is the repository's GitHub releases (`GithubSource`, unauthenticated, 60 requests an hour per IP). The repository is public since 2026-12-08, so the check reaches the releases without a token (checked: the releases API answers 200).
-- Check at startup and every few hours; download in the background; **apply on exit** (`WaitExitThenApplyUpdates`), so a running tray app is never interrupted. "Update available — restart to update" in the tray menu and on About.
-- Settings: `checkForUpdates`, `updateChannel` (stable / beta: beta includes GitHub pre-releases, §10.10) so fixes can go to testers first.
+- **The update UI (step 6, agreed 2026-12-08):** everything about updates lives on the **About** page; there are **no Windows notifications** for updates (no "update available", no "updated to X"). The one sign outside About is a **small yellow dot on the ⚙ button** of the session list.
+
+  **Settings** (`settings.json`):
+  - `updateMode`, three choices, one combo box on About (*When a new version is out*):
+    | Value | Label | Checks | Downloads | Installs |
+    |---|---|---|---|---|
+    | `automatic` (default) | Download and install automatically | at startup and every 6 hours | at once | when Tray Buddy exits, or at its next start (`VelopackApp` auto-apply, so a PC that is only ever shut down still gets it) |
+    | `download` | Download, and let me choose when to install | same | at once | only with **Restart to update** on About; never on exit or at startup |
+    | `off` | Don't check for updates | never on its own; **Check for updates** on About still works | when a check finds one | only with **Restart to update** |
+  - `updateChannel`, `stable` (default) or `beta`, a combo box on About (*Update channel*). Beta also reads GitHub pre-releases (§10.10); changing it checks again at once unless `updateMode` is `off`. Going back to stable keeps the beta until a stable version passes it, and a beta already downloaded still installs (Velopack applies it at startup before our code runs).
+  - `Program.Main` reads `updateMode` before `VelopackApp.Run` (`SettingsStore.TryLoad`, read-only) and turns Velopack's install-at-startup off unless it is `automatic`.
+
+  **The yellow dot** on ⚙ shows while a downloaded version **waits for the user**: in `download` and `off` mode. In `automatic` mode it installs by itself, so there is nothing to ask. The button's tooltip and accessible name become "Settings — update ready". The dot is the Windows accent yellow (`#FFB900`) in both themes, with a ring in the window's background so it stays clear on the icon. The rules (`UpdatePolicy`, Core, tested): checks on its own, installs on exit, installs at startup, shows the dot.
+
+  **About** gets an *Updates* section under the version card:
+  1. **Status card**, one at a time:
+     - *You're up to date* · "Last checked today at 14:02" · **Check for updates**
+     - *Checking for updates…* (a progress ring, the button disabled)
+     - *Downloading version 0.3.0…* · the percent
+     - *Version 0.3.0 is ready* · "It installs when Tray Buddy exits." (automatic) or "Restart Tray Buddy to install it." · **Restart to update** (accent) · *What's new* (its GitHub release)
+     - *Couldn't check for updates* · "Check your connection and try again." · **Try again** (the details go to the log)
+     - In a development build or a copied folder: *Updates come with the installed app*, and the update controls disabled.
+  2. **When a new version is out** (`updateMode`).
+  3. **Update channel** (`updateChannel`): *Stable* or *Beta: new versions first, with rough edges*.
+
+  The version card shows **Beta** after the version when a beta runs, and links *What's new in this version* to its release when installed.
+
+  **Restart to update:** the app exits as from the tray menu (journals and settings saved), and Velopack installs the version and starts the app again (`WaitExitThenApplyUpdates(…, restart: true)`).
+
+  **Built as:** `UpdateController` (App) owns the checks, the 6-hour timer, the status and *Restart to update*, and follows the two settings; `IUpdateService` gains the channel, download progress and restarting; `state.json` records `lastUpdateCheck` (§10.4); `UpdatesViewModel` binds About.
 
 ### 10.7 Release pipeline (GitHub Actions; stable built 2026-12-08, not yet run)
 - **Every PR** (`.github/workflows/ci.yml`, `windows-latest`): `dotnet test -c Release`, then `tools/dev/pack.ps1` as a release would, so packing is tried on every change; the portable zip is kept as an artifact for 14 days.
