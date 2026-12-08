@@ -353,7 +353,7 @@ Build order: Start with Windows ✅ → deploying the hook exe from the app's fo
 ## 5. Hook installation
 
 The app's *Install hooks* command:
-1. Reads `~/.claude/settings.json` (creates it if missing) and saves a timestamped backup.
+1. Reads `~/.claude/settings.json` (creates it if missing) and saves a backup of it first: `%APPDATA%\TrayBuddy\backups\claude-settings-<date>-<time>.json` (`ClaudeSettingsBackup`), keeping the 5 newest. Install, repair, remove and the uninstall cleanup all do this. **Not next to the file** (changed 2026-12-08; it was `settings.json.bak-<time>` there): `~/.claude` is Claude Code's folder, which some people keep under version control or sync, and the copies piled up there unseen. Old `.bak-` files there are left alone. In `%APPDATA%` they outlive uninstalling, which matters because the uninstall changes the file too; `%LOCALAPPDATA%\TrayBuddy` would not do, since uninstalling and Setup delete it.
 2. **Merges** (never replaces) one entry per event, pointing at the installed `TrayBuddy.Hook.exe`, marked so we can find it again (by exact command path).
 3. Leaves the user's other hooks alone. *Uninstall* removes only our entries.
 4. Detects when our entries are missing or out of date (exe moved) and offers *Repair*.

@@ -119,7 +119,7 @@ internal sealed class HookStatusService
             return new HookActionResult(false, "Couldn't install the hook", "The hook program wasn't found. Reinstall Tray Buddy, then try again.");
         }
 
-        var backup = HookInstaller.InstallToFile(HookInstaller.UserSettingsPath, AppPaths.HookExecutablePath);
+        var backup = HookInstaller.InstallToFile(HookInstaller.UserSettingsPath, AppPaths.HookExecutablePath, AppPaths.BackupsDirectory);
         AppLog.Info($"Hook installed in {HookInstaller.UserSettingsPath}" + (backup is null ? "" : $", backup {backup}"));
         return new HookActionResult(true, "Hook installed", RestartInstalled, backup);
     }, "install");
@@ -127,7 +127,7 @@ internal sealed class HookStatusService
     /// <summary>Takes our entries out of Claude Code's settings. The deployed program is left in place.</summary>
     public Task<HookActionResult> RemoveAsync() => RunAsync(() =>
     {
-        var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath);
+        var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath, AppPaths.BackupsDirectory);
         AppLog.Info("Hook removed" + (backup is null ? "" : $", backup {backup}"));
         return new HookActionResult(true, "Hook removed", RestartRemoved, backup);
     }, "remove");

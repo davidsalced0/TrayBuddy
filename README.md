@@ -51,9 +51,9 @@ What it changes on your PC:
 
 | Where | What |
 |---|---|
-| `~/.claude/settings.json` | Tray Buddy's hook entries, added next to your own hooks, which it leaves alone. The file is backed up first. You can remove the entries from Settings → Claude Code hooks. |
+| `~/.claude/settings.json` | Tray Buddy's hook entries, added next to your own hooks, which it leaves alone. The file is backed up first, to Tray Buddy's own folder (below). You can remove the entries from Settings → Claude Code hooks. |
 | `%LOCALAPPDATA%\TrayBuddy\` | The app, the hook helper, session journals and logs. |
-| `%APPDATA%\TrayBuddy\` | Your settings (`settings.json`, which you can also edit by hand). |
+| `%APPDATA%\TrayBuddy\` | Your settings (`settings.json`, which you can also edit by hand), and in `backups\` the 5 latest copies of Claude Code's settings from before Tray Buddy changed them. |
 
 Everything stays on your PC. The only connection Tray Buddy makes is to GitHub, to check for updates.
 
