@@ -27,7 +27,7 @@ internal static class UninstallCleanup
     /// </summary>
     private static void RemoveHook()
     {
-        var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath);
+        var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath, AppPaths.BackupsDirectory);
         AppLog.Info("Hook removed from Claude Code's settings" + (backup is null ? "" : $", backup {backup}"));
     }
 

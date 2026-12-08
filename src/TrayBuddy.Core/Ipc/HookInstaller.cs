@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using TrayBuddy.Core.Events;
@@ -131,15 +130,21 @@ public static class HookInstaller
         return ours == correct && correct == HookEventNames.Subscribed.Count ? HookInstallState.Installed : HookInstallState.NeedsRepair;
     }
 
-    /// <summary>Installs into a settings file, writing a timestamped backup first. Returns the backup path, if any.</summary>
-    public static string? InstallToFile(string settingsPath, string exePath) =>
-        Rewrite(settingsPath, json => Install(json, exePath));
+    /// <summary>
+    /// Installs into a settings file, first copying it into <paramref name="backupDirectory"/>
+    /// (<see cref="ClaudeSettingsBackup"/>). Returns the backup path, if any.
+    /// </summary>
+    public static string? InstallToFile(string settingsPath, string exePath, string backupDirectory) =>
+        Rewrite(settingsPath, backupDirectory, json => Install(json, exePath));
 
-    /// <summary>Uninstalls from a settings file, writing a timestamped backup first. Returns the backup path, if any.</summary>
-    public static string? UninstallFromFile(string settingsPath) =>
-        File.Exists(settingsPath) ? Rewrite(settingsPath, Uninstall) : null;
+    /// <summary>
+    /// Uninstalls from a settings file, first copying it into <paramref name="backupDirectory"/>
+    /// (<see cref="ClaudeSettingsBackup"/>). Returns the backup path, if any.
+    /// </summary>
+    public static string? UninstallFromFile(string settingsPath, string backupDirectory) =>
+        File.Exists(settingsPath) ? Rewrite(settingsPath, backupDirectory, Uninstall) : null;
 
-    private static string? Rewrite(string settingsPath, Func<string?, string> change)
+    private static string? Rewrite(string settingsPath, string backupDirectory, Func<string?, string> change)
     {
         string? current = File.Exists(settingsPath) ? File.ReadAllText(settingsPath) : null;
         var updated = change(current); // throws on invalid JSON before anything is touched
@@ -147,8 +152,7 @@ public static class HookInstaller
         string? backup = null;
         if (current is not null)
         {
-            backup = $"{settingsPath}.bak-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
-            File.Copy(settingsPath, backup, overwrite: true);
+            backup = ClaudeSettingsBackup.Write(settingsPath, backupDirectory, DateTime.Now);
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!);

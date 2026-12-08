@@ -105,16 +105,20 @@ public class HookInstallerTests
         var dir = Directory.CreateTempSubdirectory("traybuddy-test-");
         try
         {
-            var path = Path.Combine(dir.FullName, "settings.json");
+            var path = Path.Combine(dir.FullName, ".claude", "settings.json");
+            var backups = Path.Combine(dir.FullName, "TrayBuddy", "backups");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, ExistingSettings);
 
-            var backup = HookInstaller.InstallToFile(path, Exe);
+            var backup = HookInstaller.InstallToFile(path, Exe, backups);
 
             Assert.NotNull(backup);
+            Assert.Equal(backups, Path.GetDirectoryName(backup));
             Assert.Equal(ExistingSettings, File.ReadAllText(backup));
+            Assert.Equal(["settings.json"], Directory.GetFiles(Path.GetDirectoryName(path)!).Select(Path.GetFileName));
             Assert.Equal(HookInstallState.Installed, HookInstaller.Check(File.ReadAllText(path), Exe));
 
-            HookInstaller.UninstallFromFile(path);
+            HookInstaller.UninstallFromFile(path, backups);
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(ExistingSettings), JsonNode.Parse(File.ReadAllText(path))));
         }
         finally
@@ -131,7 +135,8 @@ public class HookInstallerTests
         {
             var path = Path.Combine(dir.FullName, ".claude", "settings.json");
 
-            Assert.Null(HookInstaller.InstallToFile(path, Exe));
+            Assert.Null(HookInstaller.InstallToFile(path, Exe, Path.Combine(dir.FullName, "backups")));
+            Assert.False(Directory.Exists(Path.Combine(dir.FullName, "backups")));
             Assert.Equal(HookInstallState.Installed, HookInstaller.Check(File.ReadAllText(path), Exe));
         }
         finally
