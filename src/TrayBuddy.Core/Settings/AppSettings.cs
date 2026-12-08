@@ -118,6 +118,16 @@ public sealed record AppSettings
     /// <summary>Notifications are muted until this time ("Do not disturb"); null when not muted.</summary>
     public DateTimeOffset? DoNotDisturbUntil { get; set; }
 
+    // --- Updates (PLAN.md §10.6) ---
+
+    /// <summary>Whether new versions are looked for, downloaded and installed on their own.</summary>
+    [JsonConverter(typeof(UpdateModeConverter))]
+    public UpdateMode UpdateMode { get; set; } = UpdateMode.Automatic;
+
+    /// <summary>Stable versions only, or betas too (GitHub pre-releases, PLAN.md §10.10).</summary>
+    [JsonConverter(typeof(UpdateChannelConverter))]
+    public UpdateChannel UpdateChannel { get; set; } = UpdateChannel.Stable;
+
     /// <summary>
     /// The version of the first-run setup that was finished (<see cref="FirstRunSetup.Version"/>); 0 while
     /// it was started but not finished; null in a settings file older than the setup (PLAN.md §4.6).
@@ -153,6 +163,29 @@ public enum RowClickAction
     /// <summary>Leave the terminal alone; the session is only marked seen.</summary>
     [JsonStringEnumMemberName("none")]
     None,
+}
+
+/// <summary>How new versions reach the app (PLAN.md §10.6).</summary>
+public enum UpdateMode
+{
+    /// <summary>Check, download, and install when the app exits or at its next start.</summary>
+    Automatic,
+
+    /// <summary>Check and download; install only when the user chooses to.</summary>
+    DownloadOnly,
+
+    /// <summary>Never check on its own; the user can still check from About.</summary>
+    Off,
+}
+
+/// <summary>Which versions the app updates to.</summary>
+public enum UpdateChannel
+{
+    /// <summary>Stable versions only.</summary>
+    Stable,
+
+    /// <summary>Betas as well: GitHub pre-releases.</summary>
+    Beta,
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true)]
