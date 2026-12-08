@@ -95,6 +95,19 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public string DoNotDisturbText => DoNotDisturb.Describe(S, DateTimeOffset.Now) ?? "Off";
 
+    /// <summary>The combo box position, in the order of <see cref="AppTheme"/>: Windows, light, dark.</summary>
+    public int ThemeIndex
+    {
+        get => (int)S.Theme;
+        set
+        {
+            if (value >= 0) // -1 while the box is being set up
+            {
+                Set(s => s with { Theme = (AppTheme)value });
+            }
+        }
+    }
+
     /// <summary>The combo box position, in the order of <see cref="TrayIconStyle"/>.</summary>
     public int TrayIconStyleIndex
     {
