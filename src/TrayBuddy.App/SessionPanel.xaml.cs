@@ -106,6 +106,21 @@ internal sealed partial class SessionPanel : UserControl
 
     public SessionListViewModel ViewModel { get; }
 
+    /// <summary>
+    /// The yellow dot on the settings button: a downloaded version waits to be installed from About
+    /// (PLAN.md §10.6). The only sign of an update outside About.
+    /// </summary>
+    public bool ShowUpdateDot
+    {
+        set
+        {
+            UpdateDot.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            var name = value ? "Settings — update ready" : "Settings";
+            ToolTipService.SetToolTip(SettingsButton, name);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SettingsButton, name);
+        }
+    }
+
     /// <summary>How many DIPs of content are scrolled out of view because the window is too short.</summary>
     public double OverflowHeight => Math.Max(0, Scroller.ExtentHeight - Scroller.ViewportHeight);
 

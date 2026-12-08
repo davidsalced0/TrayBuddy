@@ -156,7 +156,22 @@
                         Click="OnSettingsClick"
                         ToolTipService.ToolTip="Settings"
                         AutomationProperties.Name="Settings">
-                        <FontIcon Glyph="&#xE713;" FontSize="14" />
+                        <Grid>
+                            <FontIcon Glyph="&#xE713;" FontSize="14" />
+                            <!-- An update waits to be installed (PLAN.md §10.6): Windows' yellow, ringed in the
+                                 window's background so it stands clear of the gear. Shown by ShowUpdateDot. -->
+                            <Ellipse
+                                x:Name="UpdateDot"
+                                Width="8"
+                                Height="8"
+                                Margin="0,-3,-4,0"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Fill="#FFB900"
+                                Stroke="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                                StrokeThickness="1.5"
+                                Visibility="Collapsed" />
+                        </Grid>
                     </Button>
                     <Button
                         Background="Transparent"

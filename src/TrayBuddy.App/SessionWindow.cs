@@ -56,7 +56,7 @@ internal sealed class SessionWindow : Window
     private bool _openedByKeyboard;
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
-    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup, HotkeyService hotkeys)
+    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup, HotkeyService hotkeys, UpdateController updates)
     {
         _hub = hub;
         _hook = hook;
@@ -66,7 +66,7 @@ internal sealed class SessionWindow : Window
 
         Title = "Claude Code sessions";
         SystemBackdrop = new DesktopAcrylicBackdrop();
-        _settingsHost = new SettingsHost(actions, settings, startup, hook, hotkeys) { Visibility = Visibility.Collapsed };
+        _settingsHost = new SettingsHost(actions, settings, startup, hook, hotkeys, updates) { Visibility = Visibility.Collapsed };
         _settingsHost.Closed += (_, _) => SwitchView(settings: false);
         _root.Children.Add(_panel);
         _root.Children.Add(_settingsHost);
@@ -97,6 +97,7 @@ internal sealed class SessionWindow : Window
         hook.Changed += (_, _) => OnHubChanged();
         settings.Changed += (_, _) => OnHubChanged();
         _probe.Changed += (_, _) => OnHubChanged();
+        updates.Changed += (_, _) => _panel.ShowUpdateDot = updates.ShowsReadyDot;
     }
 
     public bool IsOpen { get; private set; }
