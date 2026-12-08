@@ -15,7 +15,24 @@
 
     <StackPanel Spacing="3">
         <toolkit:SettingsCard Header="Start with Windows" Description="Open in the tray when you sign in">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE7E8;" />
+            </toolkit:SettingsCard.HeaderIcon>
             <ToggleSwitch MinWidth="0" OnContent="On" OffContent="Off" IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" AutomationProperties.Name="Start with Windows" />
+        </toolkit:SettingsCard>
+        <toolkit:SettingsCard Header="Theme" Description="The tray icon always matches the taskbar">
+            <toolkit:SettingsCard.Resources>
+                <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+            </toolkit:SettingsCard.Resources>
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE771;" />
+            </toolkit:SettingsCard.HeaderIcon>
+            <ComboBox MinWidth="130" SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}" AutomationProperties.Name="Theme">
+                <ComboBoxItem Content="Use Windows setting" />
+                <ComboBoxItem Content="Light" />
+                <ComboBoxItem Content="Dark" />
+            </ComboBox>
         </toolkit:SettingsCard>
         <ContentPresenter x:Name="ShortcutHost" HorizontalContentAlignment="Stretch" />
         <toolkit:SettingsCard Header="Keep ended sessions (seconds)" Description="0 removes them at once">

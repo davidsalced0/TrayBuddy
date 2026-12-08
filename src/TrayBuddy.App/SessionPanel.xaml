@@ -71,7 +71,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Claude Code" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="Tray Buddy" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock
                 Grid.Column="1"
                 Text="{x:Bind ViewModel.Summary, Mode=OneWay}"

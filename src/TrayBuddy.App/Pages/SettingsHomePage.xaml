@@ -27,7 +27,7 @@
                 <FontIcon Glyph="&#xEA8F;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
-        <pages:NavigationCard Header="Claude Code hooks" Description="Connect Claude Code, repair or remove the hook" Opened="OnHooks">
+        <pages:NavigationCard Header="Claude Code hooks" Description="Add, repair or remove Tray Buddy's hooks" Opened="OnHooks">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE71B;" />
             </toolkit:SettingsCard.HeaderIcon>

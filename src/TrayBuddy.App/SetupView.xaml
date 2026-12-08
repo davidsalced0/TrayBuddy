@@ -50,16 +50,16 @@
                         Text="See every Claude Code session at a glance from the taskbar, and get told when one needs you. A few choices and you're set." />
                 </StackPanel>
 
-                <!-- 2. Connect to Claude Code -->
+                <!-- 2. Add hooks to Claude Code -->
                 <StackPanel x:Name="HookStep" Visibility="Collapsed">
-                    <TextBlock Text="Connect to Claude Code" Style="{StaticResource StepTitle}" />
-                    <TextBlock Style="{StaticResource StepText}" Text="Claude Code tells Tray Buddy what each session is doing through a hook: a small program it runs at each step." />
+                    <TextBlock Text="Add hooks to Claude Code" Style="{StaticResource StepTitle}" />
+                    <TextBlock Style="{StaticResource StepText}" Text="Claude Code tells Tray Buddy what each session is doing through hooks: entries in its settings that run a small Tray Buddy program at each step." />
                     <ContentPresenter x:Name="HookConnection" />
                     <TextBlock
                         x:Name="SkipNote"
                         Margin="0,12,0,0"
                         Style="{StaticResource Note}"
-                        Text="You can skip this for now, but no sessions will show up until the hook is installed. It's also in Settings, under Claude Code hooks." />
+                        Text="You can skip this for now, but no sessions will show up until the hooks are added. It's also in Settings, under Claude Code hooks." />
                 </StackPanel>
 
                 <!-- 3. Tray icon -->

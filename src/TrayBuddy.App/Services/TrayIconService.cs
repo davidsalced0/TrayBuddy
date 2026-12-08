@@ -238,9 +238,9 @@ internal sealed class TrayIconService : IDisposable
             ? ("Claude Code hook missing", false)
             : _hookStatus.State switch
             {
-                HookInstallState.NotInstalled => ("Install Claude Code hook", true),
-                HookInstallState.NeedsRepair => ("Repair Claude Code hook", true),
-                _ => ("Claude Code hook installed ✔", false),
+                HookInstallState.NotInstalled => ("Add Claude Code hooks", true),
+                HookInstallState.NeedsRepair => ("Repair Claude Code hooks", true),
+                _ => ("Claude Code hooks set up ✔", false),
             };
     }
 }

@@ -7,7 +7,7 @@ namespace TrayBuddy.App.Services;
 internal sealed class VelopackUpdateService : IUpdateService
 {
     /// <summary>Where releases are published: Velopack reads their assets (releases.win.json, the packages).</summary>
-    public const string RepositoryUrl = "https://github.com/davidsalced0/TrayBuddy";
+    public const string RepositoryUrl = AppLinks.Repository;
 
     private UpdateManager _manager = Create(includeBetas: false);
     private bool _includeBetas;

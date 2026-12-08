@@ -23,13 +23,13 @@ Run a few Claude Code sessions side by side, go do something else, and the littl
 - **A tray icon that follows your sessions.** Its face shows the most urgent one: typing dots while Claude works, wide eyes looking around when a session needs you, happy eyes when a turn is done, a cross on an error.
 - **A session list** (left click, or **Ctrl+Alt+Shift+K**), grouped by status: what each session is doing ("Bash: npm test"), its branch, how long it has been at it. Click a session to bring up its terminal.
 - **Notifications** when a session asks for permission, asks you a question or has a plan ready, when one fails, and when a long turn finishes. Nothing pops up for a terminal you're already looking at, and *Do not disturb* silences it all for a while.
-- **Settings** for what each session shows, the tray icon's look, notifications, the shortcut and starting with Windows.
+- **Settings** for what each session shows, light or dark windows, the tray icon's look, notifications, the shortcut and starting with Windows.
 
 ## Install
 
 1. Download `TrayBuddy-win-Setup.exe` from the [latest release](https://github.com/davidsalced0/TrayBuddy/releases/latest).
 2. Run it. It installs for your Windows user only (no administrator rights needed), adds Tray Buddy to the Start menu and starts it.
-3. The first-run setup connects Tray Buddy to Claude Code and lets you pick the rest. Claude Code sessions that were already open need a restart before they show up.
+3. The first-run setup adds Tray Buddy's hooks to Claude Code's settings and lets you pick the rest. Claude Code sessions that were already open need a restart before they show up.
 
 The installer isn't signed yet, so Windows SmartScreen may say *Windows protected your PC*: choose **More info**, then **Run anyway**.
 
@@ -45,7 +45,7 @@ Uninstall it from **Settings → Apps → Installed apps**. That also removes Tr
 
 ## How it works
 
-Claude Code runs a command at each step of a session (a [hook](https://code.claude.com/docs/en/hooks)). Tray Buddy adds a small helper, `TrayBuddy.Hook.exe`, as a hook for the events it needs; the helper passes each event to the tray app, which works out what every session is doing. It doesn't read your terminal's screen.
+Claude Code runs a command at each step of a session (a [hook](https://code.claude.com/docs/en/hooks)). Tray Buddy adds a small helper, `TrayBuddy.Hook.exe`, as a hook for the events it needs; the helper passes each event to the tray app, which works out what every session is doing. It doesn't read your terminal's screen. The helper passes on only what a session is doing, never your prompts or Claude's replies.
 
 What it changes on your PC:
 
@@ -56,6 +56,8 @@ What it changes on your PC:
 | `%APPDATA%\TrayBuddy\` | Your settings (`settings.json`, which you can also edit by hand), and in `backups\` the 5 latest copies of Claude Code's settings from before Tray Buddy changed them. |
 
 Everything stays on your PC. The only connection Tray Buddy makes is to GitHub, to check for updates.
+
+**[How Tray Buddy sees your sessions](docs/privacy.md)** explains exactly what the hooks pass on, what Tray Buddy keeps, and how to check it yourself.
 
 ## Building from source
 

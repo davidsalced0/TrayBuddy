@@ -101,7 +101,7 @@ Rules:
 - **Attention states** stay until an event shows the user acted: `PostToolUse` of that tool, `UserPromptSubmit`, `Stop`, or the transcript interrupt marker.
 - **Toasts** for attention states wait 5 s. Permissions answered quickly (common) never produce a toast. Permission and plan toasts also wait for `Notification(permission_prompt)`, so an approved long-running tool, or a user busy in the dialog, gets none.
 - **Approved permissions:** approving fires no hook until the tool finishes. Claude Code sends `Notification(permission_prompt)` 6.0 s after the dialog appears if nobody answers or touches it (measured: also with the terminal in front; key presses in the dialog postpone it). So a tool permission with no notification after 8 s is taken as approved and shown as Running tool. If the notification comes later, the dialog comes back with its original start time and the toast goes out at once. Questions and plans are excluded: answering them ends their tool at once.
-- **"User looked"** = the user **clicked the session's row** in the session window (§4.2) or its notification (§4.4), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.) Optional, off by default: `markSeenOnTerminalFocus` (§4.5) also counts bringing the terminal window to the front.
+- **"User looked"** = the user **clicked the session's row** in the session window (§4.2) or its notification (§4.4), which also brings its terminal to the front. Opening the window alone changes nothing. (A new prompt also leaves Done, as always.) On by default since beta.4 (it was off): `markSeenOnTerminalFocus` (§4.5) also counts bringing the terminal window to the front.
 
 ### 2.3 Aggregate tray icon (many sessions)
 
@@ -235,7 +235,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 - Keyboard (§4.7): the **shortcut** (Ctrl+Alt+Shift+K by default) or Enter on the tray icon opens it at the icon and hides it again. The first session has the focus when it opens. The list is one Tab stop: the arrow keys, Home and End move between rows, Enter acts like a click, Shift+F10 opens a row's menu, Ctrl+, opens the settings and Esc closes. Rows have screen-reader names, which include their details in words.
 
 #### Content
-- **Header:** "Claude Code" and the same summary as the tooltip.
+- **Header:** "Tray Buddy" (it said "Claude Code" until beta.4) and the same summary as the tooltip.
 - **Groups**, in this order, empty ones hidden (they map 1:1 to `StatusCategory` in Core):
   1. **Needs you**: Error, Needs permission, Needs answer, Plan ready
   2. **Working**: Thinking, Running tool, Waiting on subagents, Compacting
@@ -268,7 +268,7 @@ An acrylic window anchored above the tray corner, like Windows 11's Quick Settin
 ### 4.3 Right-click menu (commands only)
 - Open sessions, with the shortcut beside it while it works (§4.7). It is also the way in for the keyboard: Win+B, the arrows to the icon, Shift+F10.
 - Show headless and editor sessions ✔ (exists since Phase 2)
-- Install / Repair hooks (label shows the current state)
+- Add / Repair Claude Code hooks (label shows the current state)
 - Do not disturb ✔ (submenu: Off / 30 min / 1 h / until tomorrow 08:00), from Phase 5. The end time is saved as `doNotDisturbUntil`, so it survives a restart; the submenu title and the tooltip show it. Muted toasts are dropped, not queued.
 - Start with Windows ✔ (also on the General settings page). A value named `TrayBuddy` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` holding the exe's quoted path (`StartupService`, `StartupEntry` in Core). It counts as on only if it starts this exe and Task Manager hasn't turned it off (`…\Explorer\StartupApproved\Run`, odd first byte); turning it on clears that mark. Read again every minute and when the settings refresh. An MSIX package would use `StartupTask` instead.
 - Settings… (opens the session window on the settings home, §4.5)
@@ -293,20 +293,21 @@ The settings are a view of the session window (§4.2), opened with its ⚙ or th
 | Tray icon | A **preview of every icon state**, enlarged and named on the taskbar's color, drawn by the same code as the real icon and moving like it; `trayIconStyle`, `animateIcon` |
 | Clicking a session | `rowClickAction`, `markSeenOnTerminalFocus` |
 | Notifications | The three notification types, each with its switch and the icon and color of the session rows: *Session done* (`notifyDone`, with `doneNotificationMinSeconds`), *Session needs you* (`notifyNeedsYou`, with `notificationDelaySeconds`) and *Session error* (`notifyErrors`). A time setting sits under its type, always shown, disabled while the type is off. Below them, Do not disturb |
-| Claude Code hooks | Install, repair or remove the hook (§5) |
-| General | Start with Windows, the keyboard shortcut (§4.7), `endedRetentionSeconds`, `confirmExit` |
+| Claude Code hooks | Add, repair or remove the hooks, and what Tray Buddy sees (§5) |
+| General | Start with Windows, `theme`, the keyboard shortcut (§4.7), `endedRetentionSeconds`, `confirmExit`. The first three have icons |
 | About | Version and links to the app's files; *Run setup again* (§4.6) |
 
 A header holds a square back button (40 × 40) and the page's title, centered on its capitals so it lines up with the arrow. The back arrow, Esc and Alt+← go up one level: page → home → sessions. A page's preview stays between the header and the settings, which scroll beneath it; one that moves (the tray icon's) only does so while it is on screen (`ILivePinned`).
 
 The separate settings window built first (`SettingsWindow`, `SettingsPanel`) is no longer opened. Its files are kept as an archive and still compile.
 
-Keys (camelCase; booleans are `true` by default unless noted):
-- What a row shows: `showPermissionMode`, `showCurrentDirectory`, `showGitBranch`, `showGitChanges`, `showMemory`, `showBackgroundWork`, `showStepTimer`
-- `showDetailIcons`: icons beside a row's details and timers
+Keys (camelCase; booleans are `true` by default unless noted). Defaults changed for beta.4 apply to new installs only, since `settings.json` keeps every value:
+- What a row shows: `showCurrentDirectory`, `showBackgroundWork`, `showStepTimer`; off by default (since beta.4, to keep a row to the basics): `showPermissionMode`, `showGitBranch`, `showGitChanges`, `showMemory`
+- `showDetailIcons` (default `false` since beta.4): icons beside a row's details and timers
+- `theme` (`system` / `light` / `dark`; an unknown value reads as `system`): the colors of the windows (session window with its settings, setup, dialogs). `system` follows the Windows mode (taskbar and Start), as the windows always did; the tray icon follows the taskbar whatever this says. Applies at once (`ThemePolicy`, `SystemTheme.IsLightFor`)
 - `confirmExit`: ask before exiting from the session window
 - `rowClickAction` (`tab` / `window` / `none`): what clicking a session's row does (§4.2). `tab` (default): select the session's tab and bring its window up; `window`: bring the terminal window up without changing tab; `none`: nothing in the terminal. Every choice still marks the session seen (Done → Idle). With `none` the session window stays open. Toast clicks (§4.4) follow the same setting.
-- `markSeenOnTerminalFocus` (default `false`): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
+- `markSeenOnTerminalFocus` (default `true` since beta.4): a Done session also becomes Idle when its terminal window comes to the front (Alt+Tab, taskbar, any way), or is already in front when the turn ends. A window can hold several tabs, so this clears every Done session in that window, not only the tab you look at. Implemented with a WinEvent hook on foreground changes (`TerminalFocusWatcher`).
 - Notifications: `notifyNeedsYou`, `notifyErrors`, `notifyDone` (on/off per category), `doneNotificationMinSeconds` (30; 0–600, 0 = every finished turn), `notificationDelaySeconds` (5; 0–60; a minimum for permission and plan toasts, see §4.4), `doNotDisturbUntil` (set by the tray menu or the Notifications page)
 - `endedRetentionSeconds` (30; 0–600, 0 = removed at once): how long an ended session stays listed. Crashed (Unresponsive) sessions keep a fixed 2 minutes.
 - `trayIconStyle` (`buddy` / `simple`; the old name `dynamic` still reads as `buddy`): how the tray icon draws the states (§4.1)
@@ -352,11 +353,13 @@ Build order: Start with Windows ✅ → deploying the hook exe from the app's fo
 
 ## 5. Hook installation
 
-The app's *Install hooks* command:
+The app's *Add hooks* command (called installing in the code, `HookInstaller`):
 1. Reads `~/.claude/settings.json` (creates it if missing) and saves a backup of it first: `%APPDATA%\TrayBuddy\backups\claude-settings-<date>-<time>.json` (`ClaudeSettingsBackup`), keeping the 5 newest. Install, repair, remove and the uninstall cleanup all do this. **Not next to the file** (changed 2026-12-08; it was `settings.json.bak-<time>` there): `~/.claude` is Claude Code's folder, which some people keep under version control or sync, and the copies piled up there unseen. Old `.bak-` files there are left alone. In `%APPDATA%` they outlive uninstalling, which matters because the uninstall changes the file too; `%LOCALAPPDATA%\TrayBuddy` would not do, since uninstalling and Setup delete it.
 2. **Merges** (never replaces) one entry per event, pointing at the installed `TrayBuddy.Hook.exe`, marked so we can find it again (by exact command path).
 3. Leaves the user's other hooks alone. *Uninstall* removes only our entries.
 4. Detects when our entries are missing or out of date (exe moved) and offers *Repair*.
+
+**Wording (since beta.4):** the UI says the hooks are *added to Claude Code's settings* and are *set up*, never that something is *installed* or that Tray Buddy is *connected* to Claude Code: it only edits a local file, and "connected" reads as if it reached the user's Claude account. Under the state, a short **Your conversations stay private** note says what Tray Buddy sees, with a link to `docs/privacy.md` (*How Tray Buddy sees your sessions*: the hooks, the allow-list, the transcript check, what is stored and where, what leaves the PC, how to check it). Keep that page true when the sanitizer, the transcript check, the logs or the network use change.
 
 Where it's done: the session window's empty state, the tray menu, the **Claude Code hooks** settings page and the setup (§4.6). The page and the setup share `HookConnectionControl`: the state (`HookStatusText` in Core, the same words everywhere) with its Install / Repair button, the result of the last action with a link to the backup, and what installing changes. The page adds *Remove* (with a confirmation) and links to Claude Code's settings file and the hook program. The app installs in-process (`HookInstaller.InstallToFile`), not through the hook's `--install`, so it can show the backup and errors (for example a settings file that isn't valid JSON, which is left untouched). After installing, repairing or removing, every place says the same: Claude Code reads its hooks when a session starts, so the sessions already open must be restarted (they keep the old hooks until then). The empty state shows the result under its warning; the tray menu, with nothing on screen, sends it as a notification.
 
@@ -407,7 +410,7 @@ Example of the result:
 ## 8. Decisions (agreed 2026-12-03)
 1. Toasts by default: Needs permission, Needs answer, Error. Done only for turns > 30 s.
 2. Packaging: unpackaged first, MSIX later. *(Revised 2026-12-07: unpackaged with Velopack for install and updates, §10.)*
-3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)* Clicking the session's notification counts too, and the opt-in `markSeenOnTerminalFocus` setting makes bringing its terminal window to the front count. *(Added 2026-12-04.)*
+3. "Done (unseen)" clears **only when the user clicks the session's row** in the session window (or sends a new prompt). Opening the window or switching to the terminal yourself doesn't count. No timeout, so the "auto idle" setting in §4.5 is dropped. *(Revised 2026-12-03.)* Clicking the session's notification counts too, and the `markSeenOnTerminalFocus` setting (on by default since beta.4) makes bringing its terminal window to the front count. *(Added 2026-12-04.)*
 4. Only Windows Terminal needs "focus" support.
 5. The hook is registered **once, globally**, in `~/.claude/settings.json`, pointing at a fixed copy in `%LOCALAPPDATA%\TrayBuddy\hook\` (dev: `tools/dev/deploy-hook.ps1`; the exe also has `--install`, `--uninstall`, `--status`).
 6. **Only sessions in a Windows Terminal window are shown** by default. Headless (`claude -p`) and editor-hosted sessions are tracked but hidden; a menu toggle shows them.

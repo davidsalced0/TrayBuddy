@@ -10,7 +10,7 @@ public sealed class SampleSessionTests
     {
         var now = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
         var (state, extras) = SampleSession.Create(now);
-        var settings = new AppSettings();
+        var settings = TestSettings.AllDetails;
 
         Assert.Equal(
             [DetailKind.PermissionMode, DetailKind.WorkingFolder, DetailKind.GitBranch, DetailKind.Subagents, DetailKind.BackgroundTasks],

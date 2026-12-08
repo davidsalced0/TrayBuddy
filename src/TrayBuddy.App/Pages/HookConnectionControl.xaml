@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- The hook's state with its Install / Repair button, what the last action did, and what
+    <!-- The hooks' state with its Add hooks / Repair button, what the last action did, and what
          installing changes. Shared by the Claude Code hooks settings page and the setup. -->
     <StackPanel Spacing="8">
         <InfoBar
@@ -44,6 +44,17 @@
             TextWrapping="Wrap"
             Style="{StaticResource CaptionTextBlockStyle}"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Text="Installing adds Tray Buddy's hook to each Claude Code event in your Claude Code settings (~/.claude/settings.json). The file is backed up first, and your other settings and hooks stay as they are. Claude Code reads its hooks when a session starts, so restart the sessions that are already open afterwards." />
+            Text="This only edits your Claude Code settings file (~/.claude/settings.json): it adds an entry for each Claude Code event that tells Tray Buddy what the session is doing. Nothing else changes on your computer. The file is backed up first, and your other settings and hooks stay as they are. Claude Code reads its hooks when a session starts, so restart the sessions that are already open afterwards." />
+
+        <!-- What Tray Buddy sees, said plainly: docs/privacy.md has the details. -->
+        <StackPanel Margin="0,4,0,0" Spacing="2">
+            <TextBlock Text="Your conversations stay private" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock
+                TextWrapping="Wrap"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="Tray Buddy never stores or sends your prompts or Claude's replies. The hooks pass it only what a session is doing: its status, its folder and a short label for the current step, such as npm test. While a session works, Tray Buddy also checks the end of its transcript for the line Claude Code writes when you press Esc, and ignores the rest. Everything stays on this computer: the only thing Tray Buddy fetches from the internet is its own updates." />
+            <HyperlinkButton Margin="-12,0,0,0" Content="How the hooks work and what Tray Buddy sees" NavigateUri="{x:Bind PrivacyUri}" />
+        </StackPanel>
     </StackPanel>
 </UserControl>

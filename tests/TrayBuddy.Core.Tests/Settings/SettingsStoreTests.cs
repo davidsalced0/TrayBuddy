@@ -27,12 +27,12 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void Missing_keys_keep_their_defaults_and_known_keys_apply()
     {
-        var s = SettingsStore.Parse("""{ "showMemory": false, "confirmExit": false, "somethingNew": 1 }""");
+        var s = SettingsStore.Parse("""{ "showMemory": true, "confirmExit": false, "somethingNew": 1 }""");
 
-        Assert.False(s.ShowMemory);
+        Assert.True(s.ShowMemory);
         Assert.False(s.ConfirmExit);
-        Assert.True(s.ShowPermissionMode);
-        Assert.True(s.ShowGitChanges);
+        Assert.False(s.ShowPermissionMode);
+        Assert.True(s.ShowCurrentDirectory);
     }
 
     [Fact]
@@ -58,11 +58,11 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void Notification_settings_and_row_click_action_are_read_and_written_as_documented()
     {
-        var s = SettingsStore.Parse("""{ "rowClickAction": "window", "markSeenOnTerminalFocus": true, "notifyDone": false, "doneNotificationMinSeconds": 90, "doNotDisturbUntil": "2026-12-04T08:00:00+01:00" }""");
+        var s = SettingsStore.Parse("""{ "rowClickAction": "window", "markSeenOnTerminalFocus": false, "notifyDone": false, "doneNotificationMinSeconds": 90, "doNotDisturbUntil": "2026-12-04T08:00:00+01:00" }""");
 
         Assert.Equal(RowClickAction.Window, s.RowClickAction);
-        Assert.True(s.MarkSeenOnTerminalFocus);
-        Assert.False(new AppSettings().MarkSeenOnTerminalFocus);
+        Assert.False(s.MarkSeenOnTerminalFocus);
+        Assert.True(new AppSettings().MarkSeenOnTerminalFocus);
         Assert.False(s.NotifyDone);
         Assert.True(s.NotifyNeedsYou);
         Assert.Equal(90, s.DoneNotificationMinSeconds);
@@ -146,7 +146,8 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void Git_is_only_needed_when_a_git_setting_is_on()
     {
-        Assert.True(new AppSettings().NeedsGit);
-        Assert.False(new AppSettings { ShowGitBranch = false, ShowGitChanges = false }.NeedsGit);
+        Assert.False(new AppSettings().NeedsGit);
+        Assert.True(new AppSettings { ShowGitBranch = true }.NeedsGit);
+        Assert.True(new AppSettings { ShowGitChanges = true }.NeedsGit);
     }
 }
