@@ -40,6 +40,8 @@ $version = ((Get-Item $exe).VersionInfo.ProductVersion -split '\+')[0]
 Push-Location $repo
 try {
     dotnet tool restore | Out-Null
+    # The splash Setup.exe shows while installing, and its progress bar's color, are drawn by
+    # tools/icon (SplashArt); change them there and keep the color here the same.
     dotnet vpk pack `
         --packId TrayBuddy `
         --packVersion $version `
@@ -49,6 +51,8 @@ try {
         --packAuthors 'Tray Buddy' `
         --icon (Join-Path $repo 'src\TrayBuddy.App\Assets\AppIcon.ico') `
         --shortcuts StartMenuRoot `
+        --splashImage (Join-Path $PSScriptRoot 'InstallerSplash.png') `
+        --splashProgressColor '#4D6DD1' `
         --outputDir $releases
     if ($LASTEXITCODE -ne 0) { Write-Error 'vpk pack failed.' }
 }
