@@ -158,18 +158,13 @@
                         AutomationProperties.Name="Settings">
                         <Grid>
                             <FontIcon Glyph="&#xE713;" FontSize="14" />
-                            <!-- An update waits to be installed (PLAN.md §10.6): Windows' yellow, ringed in the
-                                 window's background so it stands clear of the gear. Shown by ShowUpdateDot. -->
+                            <!-- An update waits to be installed (PLAN.md §10.6). Shown by ShowUpdateDot. -->
                             <Ellipse
                                 x:Name="UpdateDot"
-                                Width="8"
-                                Height="8"
+                                Style="{StaticResource UpdateDotStyle}"
                                 Margin="0,-3,-4,0"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Top"
-                                Fill="#FFB900"
-                                Stroke="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-                                StrokeThickness="1.5"
                                 Visibility="Collapsed" />
                         </Grid>
                     </Button>
