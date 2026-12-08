@@ -85,6 +85,21 @@ public sealed class AppStateTests : IDisposable
     }
 
     [Fact]
+    public void The_last_update_check_is_recorded_without_touching_the_rest()
+    {
+        AppStateStore.RecordRun(StatePath, "0.2.0");
+        var when = new DateTimeOffset(2026, 12, 8, 14, 2, 0, TimeSpan.FromHours(1));
+
+        AppStateStore.RecordUpdateCheck(StatePath, when);
+
+        var state = AppStateStore.Load(StatePath);
+        Assert.Equal(when, state.LastUpdateCheck);
+        Assert.Equal("0.2.0", state.LastRunVersion);
+        Assert.Equal("0.2.0", state.FirstInstalledVersion);
+        Assert.Contains("\"lastUpdateCheck\"", File.ReadAllText(StatePath), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_version_is_the_one_minver_set_without_the_commit()
     {
         Assert.DoesNotContain('+', AppVersion.Current);
