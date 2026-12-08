@@ -506,7 +506,7 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
      - Never checked yet: *Not checked yet* ("Tray Buddy checks at startup and every few hours"), or *Updates are off* ("Tray Buddy only checks when you ask it to")
      - *Checking for updates…* (a progress ring, the button disabled)
      - *Downloading version 0.3.0…* · the percent
-     - *Version 0.3.0 is ready* · "It installs when Tray Buddy exits." (automatic) or "Restart Tray Buddy to install it." · **Restart to update** (accent) · *What's new* (its GitHub release)
+     - *Version 0.3.0 is ready* · "It installs when Tray Buddy exits." (automatic) or "Select Restart to update when you're ready." (closing and reopening doesn't install it in these modes) · **Restart to update** (accent) · *What's new* (its GitHub release)
      - *Couldn't check for updates* · "Check your connection and try again." · **Try again** (the details go to the log). A version downloaded earlier stays *ready* instead
      - In a development build or a copied folder: *Updates come with the installed app*, and the update controls disabled.
   2. **When a new version is out** (`updateMode`).
@@ -514,7 +514,7 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 
   The version card shows "· Beta" after the version when a beta runs, and links *What's new in this version* to its release when installed.
 
-  **Restart to update:** the app exits as from the tray menu (journals and settings saved), and Velopack installs the version and starts the app again (`WaitExitThenApplyUpdates(…, restart: true)`).
+  **Restart to update:** the app exits as from the tray menu (journals and settings saved), and Velopack installs the version and starts the app again (`WaitExitThenApplyUpdates(…, restart: true)`). The exit runs after the click is over (a queued `RequestExit`: exiting inside the session window's click closed the window under it and crashed beta.1 before anything was installed), and the update is handed to Velopack first, before anything is closed, so it installs however the rest of the exit goes.
 
   **Built as:** `UpdateController` (App) owns the checks, the 6-hour timer, the status and *Restart to update*, and follows the two settings; `IUpdateService` gains the channel, download progress and restarting; `state.json` records `lastUpdateCheck` (§10.4); `UpdatesViewModel` binds About.
 

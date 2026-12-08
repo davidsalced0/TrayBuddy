@@ -17,8 +17,8 @@ public sealed class UpdateTextTests
 
         Assert.Equal("Version 0.3.0 is ready", automatic.Title);
         Assert.Equal("It installs when Tray Buddy exits.", automatic.Description);
-        Assert.Equal("Restart Tray Buddy to install it.", download.Description);
-        Assert.Equal("Restart Tray Buddy to install it.", off.Description);
+        Assert.Equal("Select Restart to update when you're ready.", download.Description);
+        Assert.Equal("Select Restart to update when you're ready.", off.Description);
     }
 
     [Fact]

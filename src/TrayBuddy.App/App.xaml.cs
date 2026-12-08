@@ -33,6 +33,7 @@ public partial class App : Application
     private SetupWindow? _setup;
     private HotkeyService? _hotkeys;
     private UpdateController? _updates;
+    private DispatcherQueue? _ui;
     private bool _exiting;
 
     public App()
@@ -41,7 +42,7 @@ public partial class App : Application
 
         // A tray app: closing a window (the setup, say) never ends it; only Exit does.
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
-        UnhandledException += (_, e) => AppLog.Error("Unhandled exception", e.Exception);
+        UnhandledException += (_, e) => AppLog.Error("Unhandled exception: " + e.Exception); // the whole exception, with where it was thrown
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -65,6 +66,7 @@ public partial class App : Application
         AppLog.Info("Starting");
         var versionChange = RecordVersion();
         var ui = DispatcherQueue.GetForCurrentThread();
+        _ui = ui;
 
         _hub = new SessionHub(ui);
         _hook = new HookStatusService();
@@ -75,12 +77,12 @@ public partial class App : Application
         var startup = _startup = new StartupService();
         startup.Refresh();
         var actions = new SessionActions(_hub, _hook, _settings);
-        actions.ExitRequested += (_, _) => ExitApp();
+        actions.ExitRequested += (_, _) => RequestExit();
         actions.SetupRequested += (_, _) => ShowSetup(firstRun: false);
 
         _hotkeys = new HotkeyService(_settings);
         var updates = _updates = new UpdateController(CreateUpdateService(), _settings, ui);
-        updates.RestartRequested += (_, _) => ExitApp(restartForUpdate: true);
+        updates.RestartRequested += (_, _) => RequestExit(restartForUpdate: true);
         _window = new SessionWindow(_hub, _hook, actions, _settings, startup, _hotkeys, updates);
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
@@ -192,7 +194,7 @@ public partial class App : Application
             {
                 // The user confirmed quitting a first-run setup: the app goes too, and the setup comes back next time.
                 AppLog.Info("First-run setup closed before the end");
-                ExitApp();
+                RequestExit();
             }
         };
         AppLog.Info(firstRun ? "Showing the first-run setup" : "Showing the setup again");
@@ -233,6 +235,19 @@ public partial class App : Application
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1859", Justification = "The interface keeps the installer replaceable (PLAN.md §10.2).")]
     private static IUpdateService CreateUpdateService() => new VelopackUpdateService();
 
+    /// <summary>
+    /// Exits once the current event is over. A request often comes from inside a window (a button in
+    /// the session window, say): exiting there closes the window while it is still handling the click,
+    /// and WinUI then fails on the closed window.
+    /// </summary>
+    private void RequestExit(bool restartForUpdate = false)
+    {
+        if (_ui is null || !_ui.TryEnqueue(DispatcherQueuePriority.Low, () => ExitApp(restartForUpdate)))
+        {
+            ExitApp(restartForUpdate);
+        }
+    }
+
     /// <param name="restartForUpdate">The user chose to install the ready version: it is applied and the app started again.</param>
     private async void ExitApp(bool restartForUpdate = false)
     {
@@ -243,6 +258,9 @@ public partial class App : Application
 
         _exiting = true;
         AppLog.Info("Exiting");
+
+        // First: Velopack applies it once this process has ended, however the rest of the exit goes.
+        _updates?.ApplyOnExit(restartForUpdate);
         _stopListening?.Cancel();
         _hookTimer?.Stop();
         _updates?.Dispose();
@@ -259,7 +277,6 @@ public partial class App : Application
             await _hub.DisposeAsync();
         }
 
-        _updates?.ApplyOnExit(restartForUpdate);
         _showSignal?.Dispose();
         _stopListening?.Dispose();
         _singleInstance?.ReleaseMutex();
