@@ -486,7 +486,7 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 
 ### 10.6 Updates in the app
 - **Built in step 4, without UI:** an installed copy checks at startup and every 6 hours, downloads in the background, and applies on exit (`WaitExitThenApplyUpdates`, silent, no restart); a version downloaded and not applied is applied by `VelopackApp` at the next start. Development builds and copied folders don't check (`CanUpdate`). The source is the repository's GitHub releases (`GithubSource`, unauthenticated, 60 requests an hour per IP). The repository is public since 2026-12-08, so the check reaches the releases without a token (checked: the releases API answers 200).
-- **The update UI (step 6, agreed and built 2026-12-08, not yet checked live):** everything about updates lives on the **About** page; there are **no Windows notifications** for updates (no "update available", no "updated to X"). The one sign outside About is a **small yellow dot on the ⚙ button** of the session list.
+- **The update UI (step 6, agreed and built 2026-12-08, not yet checked live):** everything about updates lives on the **About** page; there are **no Windows notifications** for updates (no "update available", no "updated to X"). The signs outside the About page are a **small yellow dot on the ⚙ button** of the session list and the same dot on the **About card** of the settings home, which lead the way there.
 
   **Settings** (`settings.json`):
   - `updateMode`, three choices, one combo box on About (*When a new version is out*):
@@ -498,7 +498,7 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
   - `updateChannel`, `stable` (default) or `beta`, a combo box on About (*Update channel*). Beta also reads GitHub pre-releases (§10.10); changing it checks again at once unless `updateMode` is `off`. Going back to stable keeps the beta until a stable version passes it, and a beta already downloaded still installs (Velopack applies it at startup before our code runs).
   - `Program.Main` reads `updateMode` before `VelopackApp.Run` (`SettingsStore.TryLoad`, read-only) and turns Velopack's install-at-startup off unless it is `automatic`.
 
-  **The yellow dot** on ⚙ shows while a downloaded version **waits for the user**: in `download` and `off` mode. In `automatic` mode it installs by itself, so there is nothing to ask. The button's tooltip and accessible name become "Settings — update ready". The dot is the Windows accent yellow (`#FFB900`) in both themes, with a ring in the window's background so it stays clear on the icon. The rules (`UpdatePolicy`, Core, tested): checks on its own, installs on exit, installs at startup, shows the dot.
+  **The yellow dot** on ⚙ shows while a downloaded version **waits for the user**: in `download` and `off` mode. In `automatic` mode it installs by itself, so there is nothing to ask. The button's tooltip and accessible name become "Settings — update ready". On the About card the dot sits before the arrow, and the card's description reads "An update is ready to install" instead of "Version, updates and files", which screen readers also read. Both dots are Windows' yellow (`#FFB900`) in both themes, with a ring in the window's background so they stay clear of what they sit on (`UpdateDotStyle` in `App.xaml`). The rules (`UpdatePolicy`, Core, tested): checks on its own, installs on exit, installs at startup, shows the dot.
 
   **About** gets an *Updates* section under the version card:
   1. **Status card**, one at a time:
