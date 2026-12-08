@@ -5,9 +5,12 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace TrayBuddy.App.Pages;
 
-/// <summary>Connects Claude Code: the hook's state and its Install / Repair button (PLAN.md §5).</summary>
+/// <summary>Adds the hooks to Claude Code: their state, the Add hooks / Repair button and what Tray Buddy sees (PLAN.md §5).</summary>
 internal sealed partial class HookConnectionControl : UserControl
 {
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "x:Bind needs an instance member.")]
+    public Uri PrivacyUri => AppLinks.Privacy;
+
     public HookConnectionControl(HookViewModel viewModel)
     {
         ViewModel = viewModel;
