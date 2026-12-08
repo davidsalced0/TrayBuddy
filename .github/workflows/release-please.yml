@@ -1,6 +1,10 @@
 # Opens and updates a release PR from the Conventional Commits on main (version bump and
 # CHANGELOG.md); merging it tags vX.Y.Z and makes the GitHub release. MinVer reads that tag
 # at build time, so the tag is the only source of the version (PLAN.md §10.3).
+#
+# The release job then builds that tag and adds the installer and update packages to the release.
+# It runs here rather than on a tag push because a tag made with the workflow's GITHUB_TOKEN
+# starts no other workflow.
 name: release-please
 
 on:
@@ -14,10 +18,68 @@ permissions:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           # The repository's default branch is develop; releases come from main (PLAN.md §10.10).
           target-branch: main
+
+  # Builds the tag release-please made and uploads Setup.exe, the full and delta packages and the
+  # feed that installed copies read (PLAN.md §10.6, §10.7).
+  release:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          # MinVer reads the version from the tags, so it needs the whole history (PLAN.md §10.3).
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test -c Release
+
+      # The latest published release's full package, so vpk makes a delta from it. With none
+      # yet, vpk says so and carries on.
+      - name: Download the previous release
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          dotnet vpk download github --repoUrl "https://github.com/${{ github.repository }}" --outputDir artifacts/releases
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Pack
+        shell: pwsh
+        run: ./tools/dev/pack.ps1
+
+      # Uploads only what this pack made (assets.win.json lists it) and the feed. The feed also
+      # names the previous release's package, which stays on that release.
+      - name: Upload to the release
+        shell: pwsh
+        run: |
+          $releases = 'artifacts/releases'
+          $version = $env:TAG.TrimStart('v')
+          if (-not (Test-Path "$releases/TrayBuddy-$version-full.nupkg")) {
+              Write-Error "The build is not version ${version}: MinVer did not read the tag $env:TAG."
+          }
+          $files = @((Get-Content "$releases/assets.win.json" -Raw | ConvertFrom-Json).RelativeFileName |
+              ForEach-Object { "$releases/$_" })
+          $files += "$releases/releases.win.json"
+          gh release upload $env:TAG @files --clobber
+          if ($LASTEXITCODE -ne 0) { exit 1 }
