@@ -65,7 +65,8 @@
                 <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
                 <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
             </toolkit:SettingsCard.Resources>
-            <ComboBox MinWidth="200" SelectedIndex="{x:Bind Updates.ChannelIndex, Mode=TwoWay}" AutomationProperties.Name="Update channel">
+            <!-- One way: choosing Beta asks first (OnChannelChanged), and Cancel puts Stable back. -->
+            <ComboBox x:Name="ChannelBox" MinWidth="200" SelectedIndex="{x:Bind Updates.ChannelIndex, Mode=OneWay}" SelectionChanged="OnChannelChanged" AutomationProperties.Name="Update channel">
                 <ComboBoxItem Content="Stable" />
                 <ComboBoxItem Content="Beta" />
             </ComboBox>
