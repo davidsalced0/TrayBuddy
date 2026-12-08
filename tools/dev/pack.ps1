@@ -13,14 +13,12 @@
     The release workflow runs this script too; locally it is for trying an install:
     run Setup.exe from artifacts\releases.
 
+    Stable versions and betas are packed the same way, into Velopack's default channel (win):
+    a beta is set apart only by being a GitHub pre-release (PLAN.md §10.10).
+
 .EXAMPLE
     ./tools/dev/pack.ps1
-    ./tools/dev/pack.ps1 -Channel beta
 #>
-param(
-    # Velopack channel: stable releases use the default (win), betas "beta" (PLAN.md §10.10).
-    [string]$Channel = 'win'
-)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot)
@@ -51,7 +49,6 @@ try {
         --packAuthors 'Tray Buddy' `
         --icon (Join-Path $repo 'src\TrayBuddy.App\Assets\AppIcon.ico') `
         --shortcuts StartMenuRoot `
-        --channel $Channel `
         --outputDir $releases
     if ($LASTEXITCODE -ne 0) { Write-Error 'vpk pack failed.' }
 }
@@ -59,4 +56,4 @@ finally {
     Pop-Location
 }
 
-Write-Host "Packed Tray Buddy $version ($Channel) into $releases"
+Write-Host "Packed Tray Buddy $version into $releases"

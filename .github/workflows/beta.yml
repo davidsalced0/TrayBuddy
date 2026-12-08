@@ -1,0 +1,96 @@
+# Releases a beta from develop, started by hand from the Actions tab (PLAN.md §10.10).
+#
+# A beta is a GitHub pre-release tagged vX.Y.Z-beta.N and packed like a stable version. Installed
+# copies with "Get beta versions" on read pre-releases too; the others never see them. Stable
+# versions stay with release-please on main (release-please.yml).
+name: beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Beta version, without the v (e.g. 0.4.0-beta.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: beta
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      TAG: v${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/develop') {
+              Write-Error "Betas are released from develop; this run is on $env:GITHUB_REF."
+          }
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+-beta\.\d+$') {
+              Write-Error "'$env:VERSION' is not a beta version such as 0.4.0-beta.1."
+          }
+
+      - uses: actions/checkout@v7
+        with:
+          # MinVer reads the version from the tags, so it needs the whole history (PLAN.md §10.3).
+          fetch-depth: 0
+
+      # Installed copies only move to a higher version, so a beta must be newer than every release.
+      # The tag is made here, before building, so MinVer gives the build its version; it is
+      # pushed only once the build is packed.
+      - name: Tag
+        shell: pwsh
+        run: |
+          $new = [semver]$env:VERSION
+          $newest = git tag --list 'v*' | ForEach-Object {
+              $v = $null
+              if ([semver]::TryParse($_.Substring(1), [ref]$v)) { $v }
+          } | Sort-Object -Descending | Select-Object -First 1
+          if ($newest -and $new -le $newest) {
+              Write-Error "$env:VERSION is not newer than the latest release, $newest."
+          }
+          git tag $env:TAG
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test -c Release
+
+      # The newest release's full package, betas included, so vpk makes a delta from it.
+      - name: Download the previous release
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          dotnet vpk download github --repoUrl "https://github.com/${{ github.repository }}" --outputDir artifacts/releases --pre
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          ./tools/dev/pack.ps1
+          if (-not (Test-Path "artifacts/releases/TrayBuddy-$env:VERSION-full.nupkg")) {
+              Write-Error "The build is not version $($env:VERSION): MinVer did not read the tag $env:TAG."
+          }
+
+      # Notes are generated from the pull requests merged since the previous release. vpk then
+      # adds the packages and a feed of only them, as for a stable release (release-please.yml).
+      - name: Publish the pre-release
+        shell: pwsh
+        run: |
+          git push origin $env:TAG
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release create $env:TAG --prerelease --verify-tag --generate-notes --title $env:TAG
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "$env:GH_TOKEN" --outputDir artifacts/releases --tag $env:TAG --merge
+          if ($LASTEXITCODE -ne 0) { exit 1 }
