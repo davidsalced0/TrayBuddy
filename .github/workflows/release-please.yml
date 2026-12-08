@@ -40,7 +40,6 @@ jobs:
       contents: write
     env:
       TAG: ${{ needs.release-please.outputs.tag_name }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -68,18 +67,16 @@ jobs:
         shell: pwsh
         run: ./tools/dev/pack.ps1
 
-      # Uploads only what this pack made (assets.win.json lists it) and the feed. The feed also
-      # names the previous release's package, which stays on that release.
+      # Adds what this pack made (Setup.exe, the portable zip, the full and delta packages) to the
+      # release release-please made, with a releases.win.json that lists only them: installed
+      # copies read the feeds of the latest releases and download each file from the release whose
+      # feed names it. --merge adds to the published release and leaves its notes alone.
       - name: Upload to the release
         shell: pwsh
         run: |
-          $releases = 'artifacts/releases'
           $version = $env:TAG.TrimStart('v')
-          if (-not (Test-Path "$releases/TrayBuddy-$version-full.nupkg")) {
+          if (-not (Test-Path "artifacts/releases/TrayBuddy-$version-full.nupkg")) {
               Write-Error "The build is not version ${version}: MinVer did not read the tag $env:TAG."
           }
-          $files = @((Get-Content "$releases/assets.win.json" -Raw | ConvertFrom-Json).RelativeFileName |
-              ForEach-Object { "$releases/$_" })
-          $files += "$releases/releases.win.json"
-          gh release upload $env:TAG @files --clobber
+          dotnet vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ github.token }}" --outputDir artifacts/releases --tag $env:TAG --merge
           if ($LASTEXITCODE -ne 0) { exit 1 }
