@@ -474,11 +474,11 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 - **For step 5:** a tag or release made with the workflow's `GITHUB_TOKEN` does not start other workflows, so the release build runs as a job in the same workflow when release-please reports `release_created`, not on a tag push.
 
 ### 10.4 Settings and state across versions (built 2026-12-07)
-- **Two files:** `settings.json` stays the user's preferences (hand-editable). The app-owned `state.json` (`AppState`, `AppStateStore`) holds `lastRunVersion` and `firstInstalledVersion`; the last update check and a skipped version join it with the update UI (step 6). `setupCompleted` stays in `settings.json`: moving it would be a migration with nothing gained.
+- **Two files:** `settings.json` stays the user's preferences (hand-editable). The app-owned `state.json` (`AppState`, `AppStateStore`) holds `lastRunVersion`, `firstInstalledVersion` and `lastUpdateCheck` (when the app last looked for a new version, shown on About, §10.6). No skipped version: the update modes cover not installing one. `setupCompleted` stays in `settings.json`: moving it would be a migration with nothing gained.
 - **`schemaVersion` in `settings.json`** (`SettingsSchema`): an integer separate from the app version, raised only when the format changes; missing or unusable means 1. Written first in the file. The current version is the number of migration steps plus one, so adding a step raises it.
 - **Migrations on the raw JSON** before deserializing: an ordered list of steps on a case-insensitive `JsonObject`, for renamed keys and changed types. At startup an older file is copied to `settings.v{n}.bak.json` and rewritten in the current format; a live reload migrates in memory only. There are no steps yet. `tests/fixtures/settings/settings.v1.json` is a real version 1 file with every setting changed; each new step gets a test that runs it on the previous version's fixture.
 - **Downgrade-safe:** saving keeps every key the build doesn't know (from a newer version, or typed by hand), merged from the file being replaced after migrating it. Done on save rather than with `[JsonExtensionData]`, because `AppSettings` is a record compared to notice changes, and a dictionary in it would make every reload look like a change. A file whose `schemaVersion` is newer than the build knows is read as well as possible and never written: changes then last until the app exits, and the log says so once. `state.json` keeps unknown keys with `[JsonExtensionData]`.
-- **Upgrade steps:** at startup, `AppStateStore.RecordRun` returns the previous and running versions and saves the running one; the app logs a first run or a version change. Silent hook re-registration uses it in step 3, and the "Updated to X — what's new" notification comes with the update UI (step 6).
+- **Upgrade steps:** at startup, `AppStateStore.RecordRun` returns the previous and running versions and saves the running one; the app logs a first run or a version change. Silent hook re-registration uses it in step 3. There is no "Updated to X" notification (§10.6: no notifications for updates); About links the running version's release notes instead.
 
 ### 10.5 Everything else that outlives a version (built 2026-12-07)
 - **Claude Code hook entries:** if a version subscribes to other events, `Check` reports `NeedsRepair`. At startup, when `state.json` shows another version ran last (or none was recorded) and our entries are present but out of date, the app reinstalls them without a message (`HookUpgrade.ShouldRepair`, `HookStatusService.RepairAfterVersionChangeAsync`; it merges and backs up), so nobody has to click Repair. Nothing is added for someone who never connected the hook or removed it, and with the same version a broken registration is left to the user's Repair.
@@ -486,7 +486,7 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 
 ### 10.6 Updates in the app
 - **Built in step 4, without UI:** an installed copy checks at startup and every 6 hours, downloads in the background, and applies on exit (`WaitExitThenApplyUpdates`, silent, no restart); a version downloaded and not applied is applied by `VelopackApp` at the next start. Development builds and copied folders don't check (`CanUpdate`). The source is the repository's GitHub releases (`GithubSource`, unauthenticated, 60 requests an hour per IP). The repository is public since 2026-12-08, so the check reaches the releases without a token (checked: the releases API answers 200).
-- **The update UI (step 6, agreed 2026-12-08):** everything about updates lives on the **About** page; there are **no Windows notifications** for updates (no "update available", no "updated to X"). The one sign outside About is a **small yellow dot on the ⚙ button** of the session list.
+- **The update UI (step 6, agreed and built 2026-12-08, not yet checked live):** everything about updates lives on the **About** page; there are **no Windows notifications** for updates (no "update available", no "updated to X"). The one sign outside About is a **small yellow dot on the ⚙ button** of the session list.
 
   **Settings** (`settings.json`):
   - `updateMode`, three choices, one combo box on About (*When a new version is out*):
@@ -503,15 +503,16 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
   **About** gets an *Updates* section under the version card:
   1. **Status card**, one at a time:
      - *You're up to date* · "Last checked today at 14:02" · **Check for updates**
+     - Never checked yet: *Not checked yet* ("Tray Buddy checks at startup and every few hours"), or *Updates are off* ("Tray Buddy only checks when you ask it to")
      - *Checking for updates…* (a progress ring, the button disabled)
      - *Downloading version 0.3.0…* · the percent
      - *Version 0.3.0 is ready* · "It installs when Tray Buddy exits." (automatic) or "Restart Tray Buddy to install it." · **Restart to update** (accent) · *What's new* (its GitHub release)
-     - *Couldn't check for updates* · "Check your connection and try again." · **Try again** (the details go to the log)
+     - *Couldn't check for updates* · "Check your connection and try again." · **Try again** (the details go to the log). A version downloaded earlier stays *ready* instead
      - In a development build or a copied folder: *Updates come with the installed app*, and the update controls disabled.
   2. **When a new version is out** (`updateMode`).
   3. **Update channel** (`updateChannel`): *Stable* or *Beta: new versions first, with rough edges*.
 
-  The version card shows **Beta** after the version when a beta runs, and links *What's new in this version* to its release when installed.
+  The version card shows "· Beta" after the version when a beta runs, and links *What's new in this version* to its release when installed.
 
   **Restart to update:** the app exits as from the tray menu (journals and settings saved), and Velopack installs the version and starts the app again (`WaitExitThenApplyUpdates(…, restart: true)`).
 
@@ -533,7 +534,7 @@ Reference only the Windows App SDK parts the app uses (WinUI, notifications, app
 3. The envelope's `v` field; silent re-registration on a version change.
 4. Velopack: check and pin the version, `IUpdateService`, own `Main`, packId, uninstall cleanup.
 5. The release workflow: stable (built, §10.7), betas (built, §10.10), then signing.
-6. Update UI and the "Get beta versions" switch.
+6. Update UI: the update mode and channel on About, and the dot on ⚙ (built 2026-12-08, §10.6).
 7. Size, then winget.
 
 ### 10.10 Beta channel (agreed 2026-12-07, publishing reworked and built 2026-12-08)
@@ -543,6 +544,6 @@ Reference only the Windows App SDK parts the app uses (WinUI, notifications, app
   - Only the 10 newest releases are read (`GetReleases` asks GitHub for one page of 10, newest first, and drops pre-releases afterwards). With more than 10 betas above the newest stable version, a stable user still on an older stable version doesn't find that newest one until the next stable release. Users already on it lose nothing, and new installs come from `Setup.exe`. Unlikely to matter; a stable release puts it right.
 - **Releasing a beta** (built: `.github/workflows/beta.yml`): run by hand from the Actions tab on `develop`, typing the version (`0.4.0-beta.1`). It refuses another branch, a version that isn't `X.Y.Z-beta.N`, or one not newer than every tag. Then it tags `develop`'s head locally (so MinVer gives the build that version), tests, downloads the newest release (`--pre`) for the delta, packs, checks the version, pushes the tag, makes a GitHub pre-release with notes generated from the merged PRs, and adds the packages with `vpk upload github --merge`. release-please on `develop` was dropped: it keeps one version record per branch, so after a stable release from `main` it would go on counting betas of the old version.
 - **Stable versions** stay with release-please on `main` (§10.3, §10.7); merging `develop` into `main` and then the release PR gives the stable version. A hotfix branched from `main` ships a stable fix without waiting for the beta.
-- **Joining** (step 6): a "Get beta versions" switch on About (`updateChannel`, §10.6), off by default. It only tells `VelopackUpdateService` to create its `GithubSource` with `prerelease: true`; the channel stays the default.
+- **Joining** (built in step 6): the *Update channel* box on About (`updateChannel`, §10.6), Stable by default. It only tells `VelopackUpdateService` to create its `GithubSource` with `prerelease: true`; the channel stays the default.
 - **Leaving:** turning the switch off keeps the beta until a stable version passes it; no downgrade by default. A "Go back to stable now" (Velopack's `AllowVersionDowngrade`) can come later. Either way the downgrade-safe settings in §10.4 are what make this safe.
-- **Visible:** About shows the full version with a "Beta" label; the "What's new" notification uses the beta's release notes; the hook is replaced on every version change, betas included (§5).
+- **Visible:** About shows the full version with a "Beta" label; its *What's new* link opens the beta's release; the hook is replaced on every version change, betas included (§5).
