@@ -521,6 +521,7 @@ Goal: someone else installs the app, and later versions (features, fixes) reach 
 
   **Checked live (2026-12-08, `0.1.0-beta.1` to `beta.4` from GitHub):**
   - **Deltas:** beta.1 found beta.2 on the Beta channel, downloaded only its delta and rebuilt the full package from it in about 10 s, then deleted the old full package and the delta (`velopack_TrayBuddy.log`). Each later release carried a delta.
+  - **Automatic:** the downloaded version installed when the app was quit from the tray, silently and without starting it again.
   - **Download, and let me choose:** the update waited; closing and reopening the app didn't install it, as designed.
   - **Restart to update crashed in beta.1** before anything was installed (*The WinUI Desktop Window object has already been closed*). Fixed for beta.3 as described above. Because the button runs the installed version's code, the fix could only be checked from beta.3 to beta.4; there it closed the app, installed the update and started it again.
   - **Not yet seen live:** a stable release (none yet), going from a beta to its stable version (expected to fall back to the full package once, §10.10), and *Updates are off*.
