@@ -92,7 +92,7 @@ public class SessionPresentationTests
         Assert.Equal("Finished in 3m 12s", SessionPresentation.StatusLine(s));
     }
 
-    private static readonly AppSettings All = new();
+    private static readonly AppSettings All = TestSettings.AllDetails;
 
     [Fact]
     public void Details_show_only_what_is_notable()
