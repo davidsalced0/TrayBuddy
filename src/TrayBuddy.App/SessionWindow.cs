@@ -56,7 +56,7 @@ internal sealed class SessionWindow : Window
     private bool _openedByKeyboard;
     private int _extraHeightPx; // what the up-front measure under-estimates, learned from the real layout
 
-    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup, HotkeyService hotkeys)
+    public SessionWindow(SessionHub hub, HookStatusService hook, SessionActions actions, SettingsService settings, StartupService startup, HotkeyService hotkeys, UpdateController updates)
     {
         _hub = hub;
         _hook = hook;
@@ -66,7 +66,7 @@ internal sealed class SessionWindow : Window
 
         Title = "Claude Code sessions";
         SystemBackdrop = new DesktopAcrylicBackdrop();
-        _settingsHost = new SettingsHost(actions, settings, startup, hook, hotkeys) { Visibility = Visibility.Collapsed };
+        _settingsHost = new SettingsHost(actions, settings, startup, hook, hotkeys, updates) { Visibility = Visibility.Collapsed };
         _settingsHost.Closed += (_, _) => SwitchView(settings: false);
         _root.Children.Add(_panel);
         _root.Children.Add(_settingsHost);
@@ -95,11 +95,29 @@ internal sealed class SessionWindow : Window
         actions.CloseRequested += (_, _) => Hide();
         hub.Changed += (_, _) => OnHubChanged();
         hook.Changed += (_, _) => OnHubChanged();
-        settings.Changed += (_, _) => OnHubChanged();
+        settings.Changed += (_, _) =>
+        {
+            if (IsOpen)
+            {
+                ApplyTheme(); // the Theme setting, changed in the settings view
+            }
+
+            OnHubChanged();
+        };
         _probe.Changed += (_, _) => OnHubChanged();
+        updates.Changed += (_, _) => _panel.ShowUpdateDot = updates.ShowsReadyDot;
     }
 
     public bool IsOpen { get; private set; }
+
+    /// <summary>Light or dark as the Theme setting says, applied each time the window opens and when the setting changes.</summary>
+    private void ApplyTheme()
+    {
+        var light = SystemTheme.IsLightFor(_settings.Current.Theme);
+        _root.RequestedTheme = light ? ElementTheme.Light : ElementTheme.Dark;
+        var shade = light ? (byte)0xF3 : (byte)0x2E; // close to what the acrylic comes out as
+        WindowEraseColor.Set(WindowNative.GetWindowHandle(this), shade, shade, shade);
+    }
 
     /// <summary>Opens the window if closed, closes it if open; positioned for the current mouse position.</summary>
     public void Toggle()
@@ -276,9 +294,7 @@ internal sealed class SessionWindow : Window
         _hook.Refresh();
         SampleMemory();
         _extraHeightPx = 0;
-        _root.RequestedTheme = SystemTheme.Current;
-        var shade = SystemTheme.IsLight ? (byte)0xF3 : (byte)0x2E; // close to what the acrylic comes out as
-        WindowEraseColor.Set(WindowNative.GetWindowHandle(this), shade, shade, shade);
+        ApplyTheme();
         _root.Visibility = Visibility.Visible;
         Refresh();
         Place();

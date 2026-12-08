@@ -18,21 +18,22 @@ public sealed record AppSettings
     private int _endedRetentionSeconds = 30;
 
     // --- What a session row shows (the second line is the status; these fill the third) ---
+    // By default only the basics: the working folder, subagents and the step timer, without icons.
 
     /// <summary>Claude's permission mode when it isn't the default: "auto mode", "plan mode"…</summary>
-    public bool ShowPermissionMode { get; set; } = true;
+    public bool ShowPermissionMode { get; set; }
 
     /// <summary>The folder Claude is working in, when it differs from the one it was launched in.</summary>
     public bool ShowCurrentDirectory { get; set; } = true;
 
     /// <summary>The git branch of the working folder.</summary>
-    public bool ShowGitBranch { get; set; } = true;
+    public bool ShowGitBranch { get; set; }
 
     /// <summary>How many files have uncommitted changes in the working folder.</summary>
-    public bool ShowGitChanges { get; set; } = true;
+    public bool ShowGitChanges { get; set; }
 
     /// <summary>Live memory of the whole session: Claude Code plus the shells and MCP servers it started.</summary>
-    public bool ShowMemory { get; set; } = true;
+    public bool ShowMemory { get; set; }
 
     /// <summary>Running subagents and background tasks.</summary>
     public bool ShowBackgroundWork { get; set; } = true;
@@ -41,7 +42,7 @@ public sealed record AppSettings
     public bool ShowStepTimer { get; set; } = true;
 
     /// <summary>Mark each detail on a row with its icon; without them the details are separated by dots.</summary>
-    public bool ShowDetailIcons { get; set; } = true;
+    public bool ShowDetailIcons { get; set; }
 
     // --- Sessions ---
 
@@ -59,11 +60,11 @@ public sealed record AppSettings
 
     /// <summary>
     /// A finished session also counts as seen (Done → Idle) when its terminal window comes to the
-    /// front, or is already in front when the turn ends. Off by default: then only clicking its row
+    /// front, or is already in front when the turn ends. On by default; when off, only clicking its row
     /// or notification, or a new prompt, clears Done. A window can hold several tabs, so bringing it
     /// up clears every finished session in it, not only the tab you look at.
     /// </summary>
-    public bool MarkSeenOnTerminalFocus { get; set; }
+    public bool MarkSeenOnTerminalFocus { get; set; } = true;
 
     /// <summary>What clicking a session's row (or its notification) does in the terminal.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<RowClickAction>))]
@@ -118,6 +119,22 @@ public sealed record AppSettings
     /// <summary>Notifications are muted until this time ("Do not disturb"); null when not muted.</summary>
     public DateTimeOffset? DoNotDisturbUntil { get; set; }
 
+    // --- Appearance ---
+
+    /// <summary>Light or dark windows, or the Windows mode (see <see cref="ThemePolicy"/>). The tray icon always follows the taskbar.</summary>
+    [JsonConverter(typeof(AppThemeConverter))]
+    public AppTheme Theme { get; set; } = AppTheme.System;
+
+    // --- Updates (PLAN.md §10.6) ---
+
+    /// <summary>Whether new versions are looked for, downloaded and installed on their own.</summary>
+    [JsonConverter(typeof(UpdateModeConverter))]
+    public UpdateMode UpdateMode { get; set; } = UpdateMode.Automatic;
+
+    /// <summary>Stable versions only, or betas too (GitHub pre-releases, PLAN.md §10.10).</summary>
+    [JsonConverter(typeof(UpdateChannelConverter))]
+    public UpdateChannel UpdateChannel { get; set; } = UpdateChannel.Stable;
+
     /// <summary>
     /// The version of the first-run setup that was finished (<see cref="FirstRunSetup.Version"/>); 0 while
     /// it was started but not finished; null in a settings file older than the setup (PLAN.md §4.6).
@@ -153,6 +170,40 @@ public enum RowClickAction
     /// <summary>Leave the terminal alone; the session is only marked seen.</summary>
     [JsonStringEnumMemberName("none")]
     None,
+}
+
+/// <summary>The colors of Tray Buddy's windows.</summary>
+public enum AppTheme
+{
+    /// <summary>Follow Windows: the mode of the taskbar and Start, as the tray window always has.</summary>
+    System,
+
+    Light,
+
+    Dark,
+}
+
+/// <summary>How new versions reach the app (PLAN.md §10.6).</summary>
+public enum UpdateMode
+{
+    /// <summary>Check, download, and install when the app exits or at its next start.</summary>
+    Automatic,
+
+    /// <summary>Check and download; install only when the user chooses to.</summary>
+    DownloadOnly,
+
+    /// <summary>Never check on its own; the user can still check from About.</summary>
+    Off,
+}
+
+/// <summary>Which versions the app updates to.</summary>
+public enum UpdateChannel
+{
+    /// <summary>Stable versions only.</summary>
+    Stable,
+
+    /// <summary>Betas as well: GitHub pre-releases.</summary>
+    Beta,
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true)]

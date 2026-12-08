@@ -32,6 +32,8 @@ public partial class App : Application
     private StartupService? _startup;
     private SetupWindow? _setup;
     private HotkeyService? _hotkeys;
+    private UpdateController? _updates;
+    private DispatcherQueue? _ui;
     private bool _exiting;
 
     public App()
@@ -40,7 +42,7 @@ public partial class App : Application
 
         // A tray app: closing a window (the setup, say) never ends it; only Exit does.
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
-        UnhandledException += (_, e) => AppLog.Error("Unhandled exception", e.Exception);
+        UnhandledException += (_, e) => AppLog.Error("Unhandled exception: " + e.Exception); // the whole exception, with where it was thrown
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -62,7 +64,9 @@ public partial class App : Application
         }
 
         AppLog.Info("Starting");
+        var versionChange = RecordVersion();
         var ui = DispatcherQueue.GetForCurrentThread();
+        _ui = ui;
 
         _hub = new SessionHub(ui);
         _hook = new HookStatusService();
@@ -73,11 +77,13 @@ public partial class App : Application
         var startup = _startup = new StartupService();
         startup.Refresh();
         var actions = new SessionActions(_hub, _hook, _settings);
-        actions.ExitRequested += (_, _) => ExitApp();
+        actions.ExitRequested += (_, _) => RequestExit();
         actions.SetupRequested += (_, _) => ShowSetup(firstRun: false);
 
         _hotkeys = new HotkeyService(_settings);
-        _window = new SessionWindow(_hub, _hook, actions, _settings, startup, _hotkeys);
+        var updates = _updates = new UpdateController(CreateUpdateService(), _settings, ui);
+        updates.RestartRequested += (_, _) => RequestExit(restartForUpdate: true);
+        _window = new SessionWindow(_hub, _hook, actions, _settings, startup, _hotkeys, updates);
         actions.ShowRequested += (_, _) => _window.ShowSessions();
         actions.SettingsRequested += (_, _) => _window.ShowSettings();
         _tray = new TrayIconService(_hub, _hook, _settings, startup, _hotkeys, actions, _window.Toggle);
@@ -89,7 +95,9 @@ public partial class App : Application
         _focusWatcher = new TerminalFocusWatcher(_hub, _settings, ui);
 
         _hook.Refresh();
-        _ = _hook.UpdateDeployedCopyAsync();
+        _ = HookUpgrade.ShouldRepair(versionChange, _hook.State)
+            ? _hook.RepairAfterVersionChangeAsync() // deploys this version's hook too
+            : _hook.UpdateDeployedCopyAsync();
         _hookTimer = ui.CreateTimer();
         _hookTimer.Interval = TimeSpan.FromSeconds(60);
         _hookTimer.Tick += (_, _) =>
@@ -101,6 +109,7 @@ public partial class App : Application
         };
         _hookTimer.Start();
 
+        updates.Start();
         _hub.Start();
         _transcripts = new TranscriptWatcher(_hub, ui);
         _transcripts.Start();
@@ -111,6 +120,33 @@ public partial class App : Application
         if (ToastService.LaunchSessionId() is { } launchedFor)
         {
             _ = actions.ActivateFromNotificationAsync(launchedFor);
+        }
+    }
+
+    /// <summary>
+    /// Records the running version in <c>state.json</c> and logs a change of version (PLAN.md §10.4).
+    /// Null when it can't be recorded: nothing that depends on a version change runs then.
+    /// </summary>
+    private static VersionChange? RecordVersion()
+    {
+        try
+        {
+            var change = AppStateStore.RecordRun(AppPaths.StatePath, AppVersion.Current);
+            if (change.IsFirstRun)
+            {
+                AppLog.Info($"First run of version {change.Current}");
+            }
+            else if (change.IsChanged)
+            {
+                AppLog.Info($"Version changed from {change.Previous} to {change.Current}");
+            }
+
+            return change;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Error("Cannot record the running version", ex);
+            return null;
         }
     }
 
@@ -158,7 +194,7 @@ public partial class App : Application
             {
                 // The user confirmed quitting a first-run setup: the app goes too, and the setup comes back next time.
                 AppLog.Info("First-run setup closed before the end");
-                ExitApp();
+                RequestExit();
             }
         };
         AppLog.Info(firstRun ? "Showing the first-run setup" : "Showing the setup again");
@@ -195,7 +231,25 @@ public partial class App : Application
         });
     }
 
-    private async void ExitApp()
+    /// <summary>Velopack, behind the interface that keeps the installer replaceable (PLAN.md §10.2).</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1859", Justification = "The interface keeps the installer replaceable (PLAN.md §10.2).")]
+    private static IUpdateService CreateUpdateService() => new VelopackUpdateService();
+
+    /// <summary>
+    /// Exits once the current event is over. A request often comes from inside a window (a button in
+    /// the session window, say): exiting there closes the window while it is still handling the click,
+    /// and WinUI then fails on the closed window.
+    /// </summary>
+    private void RequestExit(bool restartForUpdate = false)
+    {
+        if (_ui is null || !_ui.TryEnqueue(DispatcherQueuePriority.Low, () => ExitApp(restartForUpdate)))
+        {
+            ExitApp(restartForUpdate);
+        }
+    }
+
+    /// <param name="restartForUpdate">The user chose to install the ready version: it is applied and the app started again.</param>
+    private async void ExitApp(bool restartForUpdate = false)
     {
         if (_exiting)
         {
@@ -204,8 +258,12 @@ public partial class App : Application
 
         _exiting = true;
         AppLog.Info("Exiting");
+
+        // First: Velopack applies it once this process has ended, however the rest of the exit goes.
+        _updates?.ApplyOnExit(restartForUpdate);
         _stopListening?.Cancel();
         _hookTimer?.Stop();
+        _updates?.Dispose();
         _transcripts?.Stop();
         _toasts?.Dispose();
         _focusWatcher?.Dispose();

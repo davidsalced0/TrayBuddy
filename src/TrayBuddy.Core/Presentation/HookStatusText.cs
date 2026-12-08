@@ -22,11 +22,11 @@ public sealed record HookStatusText(HookHealth Health, string Title, string Mess
                 "TrayBuddy.Hook.exe wasn't found beside the app or where it is installed. Reinstall Tray Buddy to get it back.", null)
             : state switch
             {
-                HookInstallState.NotInstalled => new(HookHealth.Warning, "Claude Code isn't connected",
-                    "Install the hook so your sessions show up here.", "Install"),
-                HookInstallState.NeedsRepair => new(HookHealth.Warning, "The hook needs repair",
-                    "Some hook entries are missing or point to another copy of the hook.", "Repair"),
-                _ => new(HookHealth.Connected, "Connected to Claude Code",
+                HookInstallState.NotInstalled => new(HookHealth.Warning, "Claude Code hooks aren't set up",
+                    "Add Tray Buddy's hooks to your Claude Code settings so your sessions show up here.", "Add hooks"),
+                HookInstallState.NeedsRepair => new(HookHealth.Warning, "The hooks need repair",
+                    "Some entries are missing or point to another copy of Tray Buddy.", "Repair"),
+                _ => new(HookHealth.Connected, "Claude Code hooks are set up",
                     "Every Claude Code session on this computer reports to Tray Buddy.", null),
             };
 }

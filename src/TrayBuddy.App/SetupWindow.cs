@@ -156,14 +156,18 @@ internal sealed class SetupWindow : Window
         }
     }
 
-    private void OnSettingsChanged(object? sender, EventArgs e) => _settingsViewModel.Refresh();
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        _settingsViewModel.Refresh();
+        ApplyTheme();
+    }
 
     // Raised on a SystemEvents thread.
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) => DispatcherQueue.TryEnqueue(ApplyTheme);
 
     private void ApplyTheme()
     {
-        var light = SystemTheme.IsLight;
+        var light = SystemTheme.IsLightFor(_settings.Current.Theme);
         _view.RequestedTheme = light ? ElementTheme.Light : ElementTheme.Dark;
         AppWindow.TitleBar.PreferredTheme = light ? TitleBarTheme.Light : TitleBarTheme.Dark;
     }

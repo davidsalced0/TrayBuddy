@@ -27,7 +27,7 @@
                 <FontIcon Glyph="&#xEA8F;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
-        <pages:NavigationCard Header="Claude Code hooks" Description="Connect Claude Code, repair or remove the hook" Opened="OnHooks">
+        <pages:NavigationCard Header="Claude Code hooks" Description="Add, repair or remove Tray Buddy's hooks" Opened="OnHooks">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE71B;" />
             </toolkit:SettingsCard.HeaderIcon>
@@ -37,10 +37,12 @@
                 <FontIcon Glyph="&#xE713;" />
             </toolkit:SettingsCard.HeaderIcon>
         </pages:NavigationCard>
-        <pages:NavigationCard Header="About" Description="Version and files" Opened="OnAbout">
+        <pages:NavigationCard x:Name="AboutCard" Header="About" Description="Version, updates and files" Opened="OnAbout">
             <toolkit:SettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE946;" />
             </toolkit:SettingsCard.HeaderIcon>
+            <!-- An update waits to be installed (PLAN.md §10.6), as on the settings button. Shown by ShowUpdateDot. -->
+            <Ellipse x:Name="UpdateDot" Style="{StaticResource UpdateDotStyle}" Visibility="Collapsed" />
         </pages:NavigationCard>
     </StackPanel>
 </UserControl>

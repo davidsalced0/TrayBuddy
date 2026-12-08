@@ -19,13 +19,15 @@ internal sealed partial class SettingsHost : UserControl
     private readonly SettingsViewModel _viewModel;
     private readonly HookStatusService _hook;
     private readonly HotkeyService _hotkeys;
+    private readonly UpdateController _updates;
     private readonly SettingsHomePage _home = new();
     private readonly Dictionary<SettingsPage, UIElement> _pages = [];
     private ILivePinned? _live; // the shown page's moving part, if it has one
     private bool _onScreen;
 
-    public SettingsHost(SessionActions actions, SettingsService settings, StartupService startup, HookStatusService hook, HotkeyService hotkeys)
+    public SettingsHost(SessionActions actions, SettingsService settings, StartupService startup, HookStatusService hook, HotkeyService hotkeys, UpdateController updates)
     {
+        _updates = updates;
         _actions = actions;
         _settings = settings;
         _hook = hook;
@@ -40,6 +42,8 @@ internal sealed partial class SettingsHost : UserControl
             FocusLater(); // the card that opened it is gone with the home
         };
         settings.Changed += (_, _) => _viewModel.Refresh();
+        _home.ShowUpdateDot = updates.ShowsReadyDot;
+        updates.Changed += (_, _) => _home.ShowUpdateDot = updates.ShowsReadyDot;
         Navigate(SettingsPage.Home, forward: null);
     }
 
@@ -162,7 +166,7 @@ internal sealed partial class SettingsHost : UserControl
         SettingsPage.Notifications => new NotificationsPage(_viewModel, _actions),
         SettingsPage.Hooks => new HooksPage(new HookViewModel(_hook)),
         SettingsPage.General => new GeneralPage(_viewModel, new ShortcutViewModel(_settings, _hotkeys)),
-        SettingsPage.About => new AboutPage(_settings, _actions),
+        SettingsPage.About => new AboutPage(_settings, _actions, new UpdatesViewModel(_updates, _settings)),
         _ => throw new ArgumentOutOfRangeException(nameof(page)),
     };
 

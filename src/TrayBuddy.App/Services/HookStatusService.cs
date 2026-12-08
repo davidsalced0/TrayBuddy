@@ -57,28 +57,57 @@ internal sealed class HookStatusService
     }
 
     /// <summary>
-    /// After the app was updated: if the hook is registered and the app carries another version of
-    /// it, the deployed copy is replaced, so Claude Code runs the hook that matches the app.
+    /// At startup: if the hook is registered, the deployed copy is made the one the app carries,
+    /// so Claude Code runs the hook that matches the app. That replaces an older copy after an
+    /// update, and puts back a missing one (installing again empties the install folder).
     /// </summary>
     public async Task UpdateDeployedCopyAsync()
     {
-        if (State == HookInstallState.NotInstalled || !File.Exists(AppPaths.HookExecutablePath))
+        if (State == HookInstallState.NotInstalled)
         {
             return;
         }
 
         try
         {
-            var result = await Task.Run(() => HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath));
-            if (result == HookDeployResult.Copied)
-            {
-                AppLog.Info($"Updated the hook at {AppPaths.HookExecutablePath}");
-            }
+            await Task.Run(DeployIfRegistered);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Error("Cannot update the deployed hook", ex);
         }
+    }
+
+    /// <summary>
+    /// Copies the carried hook to its fixed place when Claude Code's settings have our entries.
+    /// Also run by the installer right after installing, before the app first starts.
+    /// </summary>
+    /// <exception cref="IOException">The settings can't be read, or the hook can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The settings can't be read, or the hook can't be written.</exception>
+    public static void DeployIfRegistered()
+    {
+        var json = File.Exists(HookInstaller.UserSettingsPath) ? File.ReadAllText(HookInstaller.UserSettingsPath) : null;
+        if (HookInstaller.Check(json, AppPaths.HookExecutablePath) == HookInstallState.NotInstalled)
+        {
+            return;
+        }
+
+        if (HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath) == HookDeployResult.Copied)
+        {
+            AppLog.Info($"Deployed the hook at {AppPaths.HookExecutablePath}");
+        }
+    }
+
+    /// <summary>
+    /// After a version change left our entries out of date (<see cref="HookUpgrade.ShouldRepair"/>):
+    /// repairs them without a message, because the update caused it, not the user.
+    /// </summary>
+    public async Task RepairAfterVersionChangeAsync()
+    {
+        var result = await InstallAsync();
+        AppLog.Info(result.Succeeded
+            ? "Re-registered the hook after a version change"
+            : $"Cannot re-register the hook after a version change: {result.Message}");
     }
 
     /// <summary>Install or repair: copies the hook to its fixed place, then registers it for every event.</summary>
@@ -87,20 +116,20 @@ internal sealed class HookStatusService
         HookDeployment.Deploy(BundledPath, AppPaths.HookExecutablePath);
         if (!File.Exists(AppPaths.HookExecutablePath))
         {
-            return new HookActionResult(false, "Couldn't install the hook", "The hook program wasn't found. Reinstall Tray Buddy, then try again.");
+            return new HookActionResult(false, "Couldn't add the hooks", "The hook program wasn't found. Reinstall Tray Buddy, then try again.");
         }
 
-        var backup = HookInstaller.InstallToFile(HookInstaller.UserSettingsPath, AppPaths.HookExecutablePath);
+        var backup = HookInstaller.InstallToFile(HookInstaller.UserSettingsPath, AppPaths.HookExecutablePath, AppPaths.BackupsDirectory);
         AppLog.Info($"Hook installed in {HookInstaller.UserSettingsPath}" + (backup is null ? "" : $", backup {backup}"));
-        return new HookActionResult(true, "Hook installed", RestartInstalled, backup);
-    }, "install");
+        return new HookActionResult(true, "Hooks added", RestartInstalled, backup);
+    }, "add");
 
     /// <summary>Takes our entries out of Claude Code's settings. The deployed program is left in place.</summary>
     public Task<HookActionResult> RemoveAsync() => RunAsync(() =>
     {
-        var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath);
+        var backup = HookInstaller.UninstallFromFile(HookInstaller.UserSettingsPath, AppPaths.BackupsDirectory);
         AppLog.Info("Hook removed" + (backup is null ? "" : $", backup {backup}"));
-        return new HookActionResult(true, "Hook removed", RestartRemoved, backup);
+        return new HookActionResult(true, "Hooks removed", RestartRemoved, backup);
     }, "remove");
 
     private async Task<HookActionResult> RunAsync(Func<HookActionResult> action, string what)
@@ -119,13 +148,13 @@ internal sealed class HookStatusService
         }
         catch (JsonException ex)
         {
-            AppLog.Error($"Cannot {what} the hook: Claude Code settings aren't valid JSON", ex);
-            result = new HookActionResult(false, $"Couldn't {what} the hook", $"{HookInstaller.UserSettingsPath} isn't valid JSON, so it was left as it is. Fix it, then try again.");
+            AppLog.Error($"Cannot {what} the hooks: Claude Code settings aren't valid JSON", ex);
+            result = new HookActionResult(false, $"Couldn't {what} the hooks", $"{HookInstaller.UserSettingsPath} isn't valid JSON, so it was left as it is. Fix it, then try again.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AppLog.Error($"Cannot {what} the hook", ex);
-            result = new HookActionResult(false, $"Couldn't {what} the hook", ex.Message);
+            AppLog.Error($"Cannot {what} the hooks", ex);
+            result = new HookActionResult(false, $"Couldn't {what} the hooks", ex.Message);
         }
         finally
         {

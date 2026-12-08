@@ -80,7 +80,7 @@ internal static class Management
             switch (command)
             {
                 case "--install":
-                    var backup = HookInstaller.InstallToFile(settingsPath, exe);
+                    var backup = HookInstaller.InstallToFile(settingsPath, exe, AppPaths.BackupsDirectory);
                     Console.WriteLine($"Registered {exe}");
                     Console.WriteLine($"  for {HookEventNames.Subscribed.Count} events in {settingsPath}");
                     if (backup is not null)
@@ -90,7 +90,7 @@ internal static class Management
 
                     return 0;
                 case "--uninstall":
-                    var removedBackup = HookInstaller.UninstallFromFile(settingsPath);
+                    var removedBackup = HookInstaller.UninstallFromFile(settingsPath, AppPaths.BackupsDirectory);
                     Console.WriteLine(removedBackup is null ? $"Nothing to remove: {settingsPath} doesn't exist." : $"Removed Tray Buddy hooks from {settingsPath}\n  backup: {removedBackup}");
                     return 0;
                 default:

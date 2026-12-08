@@ -6,7 +6,7 @@ namespace TrayBuddy.Core.Tests.Presentation;
 public sealed class HookStatusTextTests
 {
     [Theory]
-    [InlineData(HookInstallState.NotInstalled, HookHealth.Warning, "Install")]
+    [InlineData(HookInstallState.NotInstalled, HookHealth.Warning, "Add hooks")]
     [InlineData(HookInstallState.NeedsRepair, HookHealth.Warning, "Repair")]
     [InlineData(HookInstallState.Installed, HookHealth.Connected, null)]
     public void Each_state_has_its_health_and_action(HookInstallState state, HookHealth health, string? action)

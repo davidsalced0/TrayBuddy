@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using TrayBuddy.App.Services;
 using TrayBuddy.Core.Notifications;
@@ -96,6 +95,19 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public string DoNotDisturbText => DoNotDisturb.Describe(S, DateTimeOffset.Now) ?? "Off";
 
+    /// <summary>The combo box position, in the order of <see cref="AppTheme"/>: Windows, light, dark.</summary>
+    public int ThemeIndex
+    {
+        get => (int)S.Theme;
+        set
+        {
+            if (value >= 0) // -1 while the box is being set up
+            {
+                Set(s => s with { Theme = (AppTheme)value });
+            }
+        }
+    }
+
     /// <summary>The combo box position, in the order of <see cref="TrayIconStyle"/>.</summary>
     public int TrayIconStyleIndex
     {
@@ -132,8 +144,7 @@ internal sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    public static string Version =>
-        typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
+    public static string Version => AppVersion.Current;
 
     /// <summary>Also reads the startup entry again, which Task Manager may have changed.</summary>
     public void Refresh()

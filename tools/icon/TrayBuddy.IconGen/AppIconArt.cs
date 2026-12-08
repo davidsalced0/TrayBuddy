@@ -4,18 +4,20 @@ using System.Drawing.Drawing2D;
 namespace TrayBuddy.IconGen;
 
 /// <summary>
-/// The application icon: the tray buddy in warm clay with cream eyes, and two leaves on top, the
-/// one on the right in front of the other. Drawn on the same 16 by 16 grid as the tray icon.
-/// Follows Fluent's rule for product icons: below 48 px the detail is simplified (no highlight).
+/// The application icon: the tray buddy in Windows sky blue turning a little violet toward the
+/// bottom, with cream eyes and two violet leaves on top, the one on the right in front of the other.
+/// Blue and violet keep it apart from Claude's clay orange (PLAN.md §3.4). Drawn on the same 16 by
+/// 16 grid as the tray icon. Follows Fluent's rule for product icons: below 48 px the detail is
+/// simplified (no highlight).
 /// </summary>
 internal static class AppIconArt
 {
-    private static readonly Color HeadTop = Color.FromArgb(0xF0, 0x99, 0x7A);
-    private static readonly Color HeadBottom = Color.FromArgb(0xC9, 0x5B, 0x3C);
-    private static readonly Color FrontLeafTop = Color.FromArgb(0xB5, 0xD0, 0x8F);
-    private static readonly Color FrontLeafBottom = Color.FromArgb(0x7F, 0xA0, 0x5A);
-    private static readonly Color BackLeafTop = Color.FromArgb(0x6F, 0x8F, 0x4C);
-    private static readonly Color BackLeafBottom = Color.FromArgb(0x45, 0x60, 0x2C);
+    private static readonly Color HeadTop = Color.FromArgb(0x89, 0xC3, 0xF4);
+    private static readonly Color HeadBottom = Color.FromArgb(0x4D, 0x6D, 0xD1);
+    private static readonly Color FrontLeafTop = Color.FromArgb(0xC7, 0xB5, 0xF7);
+    private static readonly Color FrontLeafBottom = Color.FromArgb(0x94, 0x79, 0xE0);
+    private static readonly Color BackLeafTop = Color.FromArgb(0x6E, 0x52, 0xC4);
+    private static readonly Color BackLeafBottom = Color.FromArgb(0x4A, 0x35, 0x91);
     private static readonly Color Eyes = Color.FromArgb(0xFF, 0xF6, 0xEA);
 
     private static readonly RectangleF Head = new(0.8f, 3.8f, 14.4f, 10.4f);

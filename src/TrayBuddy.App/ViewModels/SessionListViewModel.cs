@@ -81,7 +81,7 @@ internal sealed partial class SessionListViewModel : ObservableObject
         var groups = SessionPresentation.Group(visible);
         var names = SessionPresentation.DisplayNames(visible);
         var live = new HashSet<string>(StringComparer.Ordinal);
-        var light = SystemTheme.IsLight;
+        var light = SystemTheme.IsLightFor(settings.Theme);
 
         for (var gi = 0; gi < groups.Count; gi++)
         {

@@ -15,6 +15,15 @@ public static class AppPaths
     /// <summary>User settings (JSON), see <see cref="TrayBuddy.Core.Settings.AppSettings"/>.</summary>
     public static string SettingsPath { get; } = Path.Combine(SettingsDirectory, "settings.json");
 
+    /// <summary>What the app records about itself (JSON), see <see cref="TrayBuddy.Core.Settings.AppState"/>.</summary>
+    public static string StatePath { get; } = Path.Combine(SettingsDirectory, "state.json");
+
+    /// <summary>
+    /// Copies of Claude Code's settings from before Tray Buddy changed them (see <see cref="ClaudeSettingsBackup"/>).
+    /// Kept with the settings, so the backup the uninstall makes outlives the app.
+    /// </summary>
+    public static string BackupsDirectory { get; } = Path.Combine(SettingsDirectory, "backups");
+
     /// <summary>
     /// %LOCALAPPDATA%\TrayBuddy: this machine's files (the hook, journals, logs), which can all be rebuilt.
     /// Also the installer's folder, so uninstalling removes them (PLAN.md §10.2).
