@@ -67,3 +67,10 @@ internal sealed class UpdateChannelConverter() : NamedEnumConverter<UpdateChanne
     UpdateChannel.Stable,
     ("stable", UpdateChannel.Stable),
     ("beta", UpdateChannel.Beta));
+
+/// <summary>Reads and writes <see cref="AppTheme"/>: "system", "light" or "dark".</summary>
+internal sealed class AppThemeConverter() : NamedEnumConverter<AppTheme>(
+    AppTheme.System,
+    ("system", AppTheme.System),
+    ("light", AppTheme.Light),
+    ("dark", AppTheme.Dark));

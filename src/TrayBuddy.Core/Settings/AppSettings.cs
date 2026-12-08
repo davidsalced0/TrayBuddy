@@ -119,6 +119,12 @@ public sealed record AppSettings
     /// <summary>Notifications are muted until this time ("Do not disturb"); null when not muted.</summary>
     public DateTimeOffset? DoNotDisturbUntil { get; set; }
 
+    // --- Appearance ---
+
+    /// <summary>Light or dark windows, or the Windows mode (see <see cref="ThemePolicy"/>). The tray icon always follows the taskbar.</summary>
+    [JsonConverter(typeof(AppThemeConverter))]
+    public AppTheme Theme { get; set; } = AppTheme.System;
+
     // --- Updates (PLAN.md §10.6) ---
 
     /// <summary>Whether new versions are looked for, downloaded and installed on their own.</summary>
@@ -164,6 +170,17 @@ public enum RowClickAction
     /// <summary>Leave the terminal alone; the session is only marked seen.</summary>
     [JsonStringEnumMemberName("none")]
     None,
+}
+
+/// <summary>The colors of Tray Buddy's windows.</summary>
+public enum AppTheme
+{
+    /// <summary>Follow Windows: the mode of the taskbar and Start, as the tray window always has.</summary>
+    System,
+
+    Light,
+
+    Dark,
 }
 
 /// <summary>How new versions reach the app (PLAN.md §10.6).</summary>
