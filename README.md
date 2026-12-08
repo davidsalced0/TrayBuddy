@@ -6,7 +6,7 @@
 
 **Your Claude Code sessions, at a glance from the Windows tray.**
 
-[![Latest release](https://img.shields.io/github/v/release/davidsalced0/TrayBuddy?label=release&color=4D6DD1)](https://github.com/davidsalced0/TrayBuddy/releases/latest) [![Windows 11](https://img.shields.io/badge/Windows-11-89C3F4)](#install) [![Built with WinUI 3](https://img.shields.io/badge/WinUI-3-9479E0)](https://learn.microsoft.com/windows/apps/winui/winui3/)
+[![Latest release](https://img.shields.io/github/v/release/davidsalced0/TrayBuddy?label=release&color=4D6DD1)](https://github.com/davidsalced0/TrayBuddy/releases/latest) [![Windows 11](https://img.shields.io/badge/Windows-11-89C3F4)](#install) [![Built with WinUI 3](https://img.shields.io/badge/WinUI-3-9479E0)](https://learn.microsoft.com/windows/apps/winui/winui3/) [![MIT License](https://img.shields.io/badge/license-MIT-C7B5F7)](LICENSE)
 
 [Install](#install) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Building from source](#building-from-source)
 
@@ -68,6 +68,12 @@ dotnet test              # run the tests
 ```
 
 [`PLAN.md`](PLAN.md) is the design: how sessions are tracked, every state, the UI, and how packaging, versioning and updates work.
+
+## License
+
+The code is released under the [MIT License](LICENSE).
+
+The Tray Buddy name and logo (the buddy icon in all its forms, and the installer's splash) are not covered by that license. If you publish a fork or your own version, please give it a name and icon of its own.
 
 ## Trademarks
 
